@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="restorer-token" content="__APP_TOKEN__">
+  <title>Litematica Restorer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234656d9'/%3E%3Cpath d='M16 5 26 10.5v11L16 27 6 21.5v-11Zm0 11v11M6 10.5l10 5.5 10-5.5' fill='none' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#f2f5ef">
+  <script type="application/json" id="appearance-data">__APPEARANCE__</script>
+  <script src="/static/appearance.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/appearance.css">
+</head>
+<body data-resume="__HAS_WORKSPACE__">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z"/><path d="m4 9.5 12 7 12-7M16 16.5V29"/></svg></div>
+      <div><h1>Litematica Restorer</h1><p>STUDIO 1.0.0   /   JAVA EDITION</p></div>
+    </div>
+    <div class="appearance-tools">
+      <div class="local-badge"><span class="pulse"></span>本机工作台</div>
+      <button id="night-switch" type="button" title="切换深色模式" aria-label="切换深色模式">
+        <svg viewBox="0 0 24 24" class="moon"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+        <svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      </button>
+      <button id="appearance-open" type="button" aria-haspopup="dialog" aria-controls="appearance" aria-label="个性化">
+        <svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 1 0-1 18c3 0 3-2 2-3.5-1-2 .2-3 2-3h2.5C24 14.5 21 3 13 3Z"/><g fill="currentColor" stroke="none"><circle cx="7" cy="13" r="1.4"/><circle cx="9" cy="8.5" r="1.4"/><circle cx="14" cy="7" r="1.4"/><circle cx="17.5" cy="10.5" r="1.4"/></g></svg>个性化
+      </button>
+    </div>
+
+  </header>
+
+  <nav class="steps"><a href="#source-section">导入投影</a><a href="#ai">AI 设计</a><a href="#scan-section">世界采集</a><a href="#placement-section">放置设置</a><a id="navedit" href="#plan-section">编辑器</a><a href="#site">免启动建造</a><a href="#execute-section">游戏连接</a></nav>
+  <dialog id="appearance" aria-labelledby="appearance-title">
+    <header><h2 id="appearance-title">个性化</h2>
+      <button id="appearance-close" aria-label="关闭">×</button></header>
+    <div class="prefs-body">
+      <h3>外观</h3>
+      <div class="mode-options" role="group" aria-label="外观">
+        <button data-mode="system">跟随系统</button><button data-mode="light">浅色</button><button data-mode="dark">深色</button>
+      </div>
+      <h3>界面主题</h3>
+      <div class="theme-options" role="group" aria-label="界面主题">
+        <button data-theme="coast"><i></i>海岸</button>
+        <button data-theme="minimal"><i></i>简约</button>
+        <button data-theme="grid"><i></i>工程图</button>
+      </div>
+      <h3>强调色 <span id="tone-name"></span></h3>
+      <div id="tone-list" role="group" aria-label="强调色"></div>
+      <details id="tone-more">
+        <summary>自定义颜色</summary>
+        <div class="color-entry"><input type="range" min="0" max="359" aria-label="色相" id="tone-hue">
+        <input type="text" maxlength="7" autocapitalize="off" autocomplete="off" spellcheck="false" id="tone-hex" aria-label="十六进制颜色" placeholder="#198565"></div>
+      </details>
+      <small id="prefs-note" role="status">实时预览，点「保存」后在本机生效。</small>
+    </div>
+    <footer><button id="prefs-reset">恢复默认</button><button id="prefs-cancel">取消</button><button id="prefs-save">保存</button></footer>
+  </dialog>
+
+  <main>
+    <section class="hero" id="source-section">
+      <div class="welcome"><span class="eyebrow">JAVA EDITION</span>
+      <h2>投影工作台</h2><p>导入、编辑，建造到你的世界。</p>
+      <div class="tools"><button class="button primary" id="choose">＋ 导入投影</button><button class="button secondary" id="demo">打开灯塔示例</button><a class="button secondary" href="#ai">AI 设计</a><a class="button secondary" href="#site">免启动建造</a></div>
+      <small>支持 .litematic 和 .nbt · 最大 256 MiB</small>
+      </div>
+      <div class="island"><canvas id="cover" width="950" height="650" aria-label="海岬灯塔示例"></canvas><span>01 &nbsp; / &nbsp; CAPE LIGHT</span></div>
+    </section>
+    <section class="card" id="source-card">
+      <div class="section-heading"><div><span class="eyebrow">STEP 01</span><h2>投影文件</h2></div><span class="format-tag">Litematica 5+ · Java 版</span></div>
+      <div class="source-grid">
+        <div>
+          <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="选择或拖放投影文件">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v5h14v-5"/></svg>
+            <strong>拖放投影或原版结构文件到这里</strong><span>或点击选择文件，压缩文件上限 256 MiB</span>
+            <input id="file-input" type="file" accept=".nbt,.litematic,application/octet-stream" hidden>
+          </div>
+          <div class="path-row"><input id="path-input" type="text" placeholder="也可以输入本地文件完整路径，例如 D:\schematics\house.litematic"><button id="load-path" class="button secondary">读取路径</button></div>
+        </div>
+        <div id="file-empty" class="file-empty"><span class="empty-cube"></span><p>加载后可查看区域、尺寸与格式信息</p></div>
+        <div id="file-info" class="file-info hidden">
+          <div class="file-title"><div><span class="eyebrow">已加载投影</span><h3 id="schematic-name"></h3><p id="schematic-author"></p></div><span class="success-dot">解析成功</span></div>
+          <div class="stat-grid compact">
+            <div><span>包围尺寸</span><strong id="schematic-size"></strong></div><div><span>区域数量</span><strong id="schematic-regions"></strong></div>
+            <div><span>非空气方块（文件记录）</span><strong id="schematic-blocks"></strong></div><div><span>格式 / 数据版本</span><strong id="schematic-version"></strong></div>
+          </div>
+        </div>
+      </div>
+      <div id="region-panel" class="region-panel hidden"><div class="subheading"><h3>选择参与构建的区域</h3><div><button id="regions-all" class="text-button">全选</button><button id="regions-none" class="text-button">清空</button></div></div><div id="region-list" class="region-list"></div></div>
+      <div id="source-warnings" class="warnings hidden"></div>
+      <div class="file-next" hidden id="file-next">
+        <span id="source-version"></span>
+        <button class="button secondary" data-scroll="placement-section">放置设置</button>
+        <button class="button primary" id="quick-edit">进入编辑器</button>
+      </div>
+    </section>
+
+        <section class="card" id="ai">
+      <div class="section-heading"><div><span class="eyebrow">DESIGN STUDIO　/　AI</span><h2>AI 建筑设计</h2></div><button class="button secondary" id="ai-example">试用离线样例</button></div>
+      <div class="ai-layout">
+        <div>
+          <details class="tweaks" id="ai-settings" open><summary>连接模型 · Chat Completions</summary>
+            <label>API 地址<input id="ai-endpoint" type="url" value="https://api.openai.com/v1" autocomplete="off" spellcheck="false"></label>
+            <label>API Key<input id="ai-key" type="password" maxlength="2048" autocomplete="off" placeholder="本机免密接口可留空"></label>
+            <div class="fetch-row"><label class="inline-check"><input type="checkbox" id="ai-auto" checked>自动拉取模型</label><button id="ai-fetch" type="button" class="text-button">刷新列表</button></div>
+            <small id="ai-model-info" role="status">填好密钥并离开输入框后，会向上方地址请求 /models。请先核对域名。</small>
+            <label id="ai-picker" hidden>可用模型<input type="search" id="ai-model-filter" autocomplete="off" placeholder="搜索模型名称" aria-label="搜索模型名称" hidden>
+              <select aria-label="可用模型" id="ai-model-list"></select></label>
+            <label>模型 ID<input id="ai-model" maxlength="150" placeholder="从列表选择或直接输入" autocomplete="off" spellcheck="false"></label>
+            <small>生成时会发送描述和规格，返修还会发送上份方案。密钥仅保留至提交生成或更换地址。</small>
+          </details>
+          <label>建筑描述<textarea id="ai-brief" maxlength="3000" rows="4" placeholder="例如，南面开门的山谷书屋。深色双坡屋顶、木柱和通透的阅读角，门前留三格小路，屋内有书架与照明。"></textarea></label>
+          <div class="ai-triple"><label>宽 X<input id="ai-w" type="number" value="25" min="3" max="96"></label><label>高 Y<input id="ai-h" type="number" value="20" min="3" max="96"></label><label>深 Z<input id="ai-d" type="number" value="25" min="3" max="96"></label></div>
+          <div class="ai-pair"><label>风格<select id="ai-style"><option value="auto">按描述</option><option value="wood">山地木构</option><option value="court">中式庭院</option><option value="modern">现代住宅</option><option value="gothic">哥特石构</option><option value="city">街区路网</option></select></label>
+          <label>正面<select id="ai-face"><option value="south">南 +Z</option><option value="north">北 −Z</option><option value="east">东 +X</option><option value="west">西 −X</option></select></label>
+          </div>
+          <label>目标 Java 版本<select id="ai-version"></select></label>
+          <div id="ai-channels" class="release-bar"></div>
+          <small id="ai-version-info" role="status"></small>
+          <div class="tools"><button class="button primary" id="ai-generate">生成方案</button><button class="button secondary" id="ai-revise" disabled>按描述返修</button></div>
+          <small id="ai-message" role="status">场地尺寸为上限。先看效果，再决定是否替换当前投影。</small>
+        </div>
+        <div class="ai-display">
+          <div id="ai-placeholder">
+            <svg viewBox="0 0 160 110" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path opacity=".35" stroke-dasharray="4 4" d="M8 67 78 30l74 37-70 36zM8 67V41l70-36 74 36v26M82 103V79"/>
+              <path fill="var(--soft)" d="m33 57 49 25 42-22V35L75 11 33 33z"/>
+              <path fill="var(--highlight)" d="m33 57 49 25V58L58 27 33 33z"/><path fill="var(--paper)" d="m58 27 42-21 31 28-48 26z"/>
+              <path d="m33 33 25-6 42-21M53 67V51l11 6v16m31-12 8-4v8l-8 4zm15-8 8-4v8l-8 4zM67 36l43-21M75 45l44-22"/></g></svg>
+            <strong>建筑预览</strong><span>填写需求生成方案，或先试用离线样例</span>
+          </div>
+          <canvas width="880" height="620" id="ai-canvas" aria-label="建筑等轴测预览" hidden></canvas>
+          <div class="tools"><button class="button secondary" id="ai-turn" disabled>旋转视角</button><button class="button primary" id="ai-adopt" disabled>载入编辑器</button></div>
+          <strong id="ai-count">等待设计方案</strong><p id="ai-review">生成后可检查首层通行、孤立方块、光源及主要用料。</p><small id="ai-palette"></small>
+        </div>
+      </div>
+    </section>
+    <section class="card" id="scan-section">
+ <div class="section-heading"><div><span class="eyebrow">WORLD CAPTURE</span><h2>从世界创建投影</h2></div><span class="format-tag">只读 · 含实体和方块实体</span></div>
+ <div class="access-guide">
+   <div class="guide-title"><span class="eyebrow">采集向导</span><span id="access-badge">尚未连接</span></div>
+   <h3>你能访问哪些世界数据？</h3>
+   <div id="access-choices" role="group" aria-label="选择当前权限">
+     <button type="button" data-access="auto" aria-pressed="true">暂时不确定</button>
+     <button type="button" data-access="visible">普通玩家</button>
+     <button type="button" data-access="vanilla">有原版查询权限</button>
+     <button type="button" data-access="integrated">单人世界</button>
+     <button type="button" data-access="disk">有存档备份</button>
+     <button type="button" data-access="rcon">有 RCON 授权</button>
+   </div>
+   <p id="access-help" role="status"></p>
+   <div class="tools"><button type="button" class="button secondary" id="access-refresh">检查已连接的游戏</button><button type="button" class="button secondary" id="access-choose" hidden>使用推荐方式</button></div>
+   <small>选择不会提升权限。检查只读取本机已连接游戏的状态，不会尝试服务器密码。</small>
+ </div>
+ <div id="scan-agent" class="agent-strip">
+  <div><strong>连接原版游戏</strong><small>MC 26.1+ · Java 25 · 免装模组</small></div>
+  <div class="tools"><select id="scan-game" aria-label="在线游戏进程"><option value="">请选择游戏进程</option></select><button id="scan-refresh">刷新进程</button><button id="scan-connect" class="button primary">连接并启用采集</button></div>
+ </div>
+ <p id="agent-note" role="status"></p>
+ <div class="scan-layout">
+ <div>
+  <div class="tools" id="scan-tools"><select id="scan-source" aria-label="采集来源"><option value="">选择采集来源</option><option value="rcon">RCON · 授权只读</option><option value="disk">本地维度备份 · Anvil</option></select><button id="discover">刷新采集端</button><button id="scan-stop" hidden>停止采集端</button></div>
+  <div id="remote-options" hidden>
+   <label>多人采集方式<select id="scan-protocol"><option value="visible">可见数据 · 普通玩家</option><option value="vanilla">原版 NBT 查询 · 有管理权限</option><option value="servux">Servux v2 · 可选，仅 26.4.1</option></select></label>
+   <small id="protocol-hint"></small>
+   <div id="menu-card" hidden>
+     <strong>记录已打开的容器</strong>
+     <small>瞄准容器稍等后打开，保持窗口开启。点击检查，核对坐标后再记录。每个容器需单独操作，双箱一次即可。</small>
+     <div class="tools"><button id="menu-check">检查窗口</button><button id="menu-record" disabled>确认记录</button><button id="menu-clear">清空记录</button></div>
+     <small id="menu-status" role="status"></small>
+   </div>
+  </div>
+  <div id="scan-admin" hidden>
+    <strong>服主只读采集</strong>
+    <p>只在可信内网或 VPN 使用。原版 RCON 使用明文传输。此处只查询已加载区块，需开启服务器状态查询和 RCON。</p>
+    <label>服务器地址<input id="read-host" placeholder="主机名或 IP，不含端口" autocomplete="off"></label>
+    <div class="scan-box">
+     <label>游戏端口<input type="number" id="read-game" min="1" max="65535" value="25565"></label>
+     <label>RCON 端口<input type="number" id="read-port" min="1" max="65535" value="25575"></label>
+     <label>Java 版本<select id="read-version"></select></label>
+     <label>维度<select id="read-dim"><option value="overworld">主世界</option><option value="the_nether">下界</option><option value="the_end">末地</option></select></label>
+    </div>
+    <div id="read-channels" class="release-bar"></div><small id="read-version-info" role="status"></small>
+    <label>输出内容<select id="read-output"><option value="records">独立记录包 · ZIP</option><option value="plan">补齐当前投影 · Litematic</option></select></label>
+    <small id="read-help"></small>
+    <label>额外实体类型（可选）<input id="read-types" placeholder="例如 armor_stand, item_frame, villager" autocomplete="off"></label>
+    <small>仅查指定种类，最多 16 种、128 个非玩家实体。每次最多 4096 格，单个箱子可将 A、B 设为同一点。</small>
+    <label>本次 RCON 密码<input type="password" id="read-password" autocomplete="off" placeholder="提交后清空，不保存"></label>
+    <label class="read-confirm"><input id="read-ok" type="checkbox">我有权在此服务器上读取选区，已核对地址和端口。</label>
+  </div>
+  <label id="world-dir">维度目录<input id="scan-path" placeholder="选择同时含 region 和 entities 的目录，粘贴完整路径"></label>
+  <p id="source-hint"></p>
+  <div class="scan-box"><label>角点 A · X Y Z<input id="scan-a" placeholder="0 64 0"></label><label>角点 B · X Y Z<input id="scan-b" placeholder="15 79 15"></label></div>
+  <div class="tools"><button id="use-a">玩家位置 → A</button><button id="use-b">玩家位置 → B</button><button id="use-plan">取当前投影范围</button></div>
+  <small id="estimate"></small>
+ </div>
+ <div class="scan-side">
+   <span class="eyebrow" id="scan-tag">CAPTURE STATUS</span>
+   <h3 id="scan-status" aria-live="polite">准备采集</h3>
+   <details id="scan-gaps" hidden><summary>查看库存未知的位置</summary><pre id="gap-list"></pre></details>
+   <progress id="scan-progress" max="1" value="0"></progress>
+   <p id="scan-result">检查区块、容器及实体数据。采集不会在世界中放置或移除方块。</p>
+   <div class="tools"><button class="button primary" id="scan-start">开始采集</button><button id="scan-cancel" hidden>取消</button><button id="scan-diff" hidden>核对当前投影</button><button id="scan-save" hidden>下载投影</button><button id="scan-load" hidden>在编辑器打开 ↗</button></div>
+ </div>
+ </div>
+ <pre hidden id="scan-report"></pre>
+ <details class="tweaks" id="scan-help"><summary>连接帮助与备用 JVM 参数</summary>
+ <p>在线采集使用随工具附带的 Java Agent。进入原版 26.1 及以上的 26.x 正式版世界后保持游戏未暂停，选择对应进程。单人读取内置服务端，多人默认使用可见数据，授权管理员可以使用原版查询，均无需服务端模组。离线读取完整备份无需连接游戏。</p>
+ <p>如果启动器不支持动态附加，且允许使用 Agent，可将下方参数加到游戏的 JVM 参数，重启后再连接。移除参数并重启即可停用。请勿移动已引用的文件。</p>
+ <div class="tools"><input id="scan-arg" aria-label="备用 JVM 参数" readonly><button id="scan-copy">复制参数</button></div>
+ </details>
+</section>
+<section class="card muted-card" id="placement-section">
+      <div class="section-heading"><div><span class="eyebrow">STEP 02</span><h2>放置设置</h2></div><span class="format-tag">先预演，再执行</span></div>
+      <div class="placement-grid">
+        <fieldset class="coordinate-box"><legend>放置中心点</legend><label>X<input id="center-x" type="number" value="0" step="1"></label><label>Y<input id="center-y" type="number" value="64" step="1"></label><label>Z<input id="center-z" type="number" value="0" step="1"></label></fieldset>
+        <div class="options-grid">
+          <label>Y 轴对齐<select id="y-mode"><option value="base">建筑底部对齐 Y</option><option value="center">建筑垂直中心对齐 Y</option></select></label>
+          <label>水平旋转<select id="rotation"><option value="0">不旋转</option><option value="90">顺时针 90°</option><option value="180">旋转 180°</option><option value="270">顺时针 270°</option></select></label>
+          <label>镜像<select id="mirror"><option value="none">不镜像</option><option value="x">沿 X 轴镜像</option><option value="z">沿 Z 轴镜像</option></select></label>
+          <label>放置方式<select id="replace-mode"><option value="replace">替换目标方块</option><option value="keep">仅放置到空气</option></select></label>
+        </div>
+      </div>
+      <div class="data-choice">
+<div><strong>建造内容</strong><small>影响直接建造、存档副本和函数。两种结构文件始终保留计划中的附加数据。</small></div>
+<label><input type="checkbox" id="write-tiles" checked> 方块实体及物品</label>
+<label><input type="checkbox" id="write-entities" checked> 生成实体</label></div>
+<label class="check-row danger-check"><input id="include-air" type="checkbox"><span><strong>同时放置空气</strong><small>会清除投影空气位置上的现有方块；通常保持关闭</small></span></label>
+      <details class="tweaks"><summary>建造辅助 · 网格吸附、微调与预设</summary>
+<div class="tools"><label>步长 <input type="number" id="unit" min="1" max="1024" value="1"></label>
+<button id="snap">对齐 X/Z 网格</button><button id="chunk">区块原点</button><button id="store">保存设置</button><button id="restore">读取设置</button></div>
+<div class="tools" id="nudge"></div>
+<small>编辑器快捷键　R 转动视图　[ ] 切层　Ctrl + Z / Y 撤销或重做预演</small></details>
+<div class="action-row"><button id="make-plan" class="button primary" disabled>进入编辑器</button><span>将计算真实边界、材料表与优化指令，不会修改世界</span></div>
+    </section>
+
+    <section id="plan-section" class="card hidden">
+      <div class="section-heading"><div><span class="eyebrow">BUILD PREVIEW</span><h2>投影编辑器</h2></div><span id="plan-ready-badge" class="success-dot">预演就绪</span></div>
+      <div class="stat-grid">
+        <div><span>待放置方块</span><strong id="plan-blocks"></strong></div><div><span>优化后指令</span><strong id="plan-commands"></strong></div>
+        <div><span>fill / setblock</span><strong id="plan-command-types"></strong></div><div><span>世界尺寸</span><strong id="plan-size"></strong></div>
+      </div>
+      <div class="bounds-box"><div><span>世界边界（最小角 → 最大角）</span><strong id="plan-bounds"></strong></div><button id="copy-bounds" class="button secondary small">复制边界</button></div>
+      <div id="plan-warnings" class="warnings hidden"></div>
+      <div class="manifest" id="manifest" hidden>
+        <div class="manifest-head"><strong>投影内容</strong><span id="counts"></span><button id="open-data">查看物品与 NBT ↗</button></div>
+        <label class="pin-toggle"><input type="checkbox" id="pins" checked> 标记位置　<span>● 方块实体</span>　<b>● 实体</b></label><div id="data-note"></div>
+      </div>
+      <dialog id="inspector"><div class="inspect-head"><div><span class="eyebrow">DATA INSPECTOR</span><h2>物品与实体</h2></div><button id="close-data">关闭 ×</button></div>
+      <div class="tools"><input type="search" id="data-query" placeholder="搜索物品、实体 ID 或标签"><select aria-label="类别" id="data-kind"><option value="">全部类别</option><option>方块实体</option><option>实体</option></select></div>
+      <div id="data-view"></div>
+      <small id="data-footer"></small></dialog>
+      <div class="studio-grid">
+          <div class="viewport">
+          <div class="tools"><button id="turnL">↶ 90°</button><button id="turnR">↷ 90°</button><button id="minus">−</button><button id="plus">＋</button><button id="reset">复位</button>
+          <select id="slice" aria-label="渲染范围"><option value="all">完整模型</option><option value="one">仅当前层</option><option value="below">当前层及以下</option><option value="above">当前层及以上</option></select></div>
+          <div class="tools" id="quick"><select id="brush" aria-label="点击方式"><option value="">单击取样</option><option value="ball">球形笔刷</option><option value="cylinder">圆盘笔刷</option><option value="fill">方形笔刷</option></select>
+          <label>半径 <input type="number" id="radius" min="0" max="24" value="1"></label>
+          <label>选点约束 <select id="lock"><option value="">自由</option><option value="x">沿 X 轴</option><option value="y">沿 Y 轴</option><option value="z">沿 Z 轴</option><option value="xz">水平面</option><option value="xy">XY 面</option><option value="yz">YZ 面</option></select></label></div>
+          <canvas id="model" width="1200" height="760" aria-label="可旋转、缩放和取样的投影预览"></canvas>
+          <div class="tools"><span id="model-info"></span><span id="gesture-help">拖动平移 · 滚轮缩放 · 单击取样</span></div>
+          <div class="tools"><button id="down">− Y</button><input type="range" id="cut"><button id="up">＋ Y</button><output id="height"></output></div>
+          </div>
+          <aside><div class="subheading"><h3>选区编辑</h3><div><button id="undo">撤销</button> <button id="redo">重做</button></div></div>
+          <label>角点 A · X Y Z<input id="cornerA"></label><label>角点 B · X Y Z<input id="cornerB"></label>
+          <div class="tools"><button id="entire">全选</button><button id="one">当前层</button><button id="pickA">取点 A</button><button id="pickB">取点 B</button></div>
+          <label>编辑操作<select id="op">
+          <option value="replace">替换方块</option><option value="orient">锁定已有方块朝向 / 轴向</option><option value="line">两点连线</option><option value="fill">填充选区</option><option value="walls">四面墙</option><option value="shell">空心外壳</option><option value="ball">球体 / 椭球</option><option value="cylinder">圆柱体</option><option value="copy">偏移复制</option><option value="stack">重复堆叠</option><option value="move">移动选区</option><option value="crop">只保留选区</option><option value="omit">忽略选区</option><option value="hollow">内部置为空气</option><option value="clear">整个选区置为空气</option></select></label>
+          <label>源方块 ID（点击模型取样）<input id="mask" value="red_concrete"></label>
+          <label>目标方块及可选状态<input id="block" value="cyan_concrete"></label>
+          <label>批量设置已有属性<select id="direction"><option value="north">朝北</option><option value="east">朝东</option><option value="south">朝南</option><option value="west">朝西</option><option value="x">X 轴</option><option value="y">Y 轴</option><option value="z">Z 轴</option></select></label>
+          <label>每次偏移 · X Y Z<input id="delta" value="0 5 0"></label>
+          <label>额外副本数<input id="times" type="number" value="2" min="1" max="128"></label>
+          <button class="button primary" id="apply">应用到预演</button>
+          <small>仅修改计划。重新预演会重置编辑，撤销不影响游戏世界。</small></aside>
+          </div>
+          <details class="tweaks"><summary>合并另一份投影</summary>
+          <div class="tools"><input type="file" id="mergeFile" accept=".nbt,.litematic"><label>底部中心 X Y Z<input id="mergeCenter" value="0 64 0"></label>
+          <select id="mergeRot" aria-label="附加投影旋转角度"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><button id="merge">合并到预演</button></div>
+          <small>新增投影的非空气方块会覆盖重叠位置。可撤销，导出时合并为单区域。</small></details>
+          <div class="tools exports"><button id="save">导出 .litematic</button><button id="structure">原版结构 .nbt</button><a href="#materials">备料清单</a><button id="csv">材料 CSV</button><button id="func">导出 .mcfunction</button><button id="check">核对游戏世界</button><a href="#site">免启动建造</a><a href="#execute-section">前往连接与还原 ↓</a></div>
+          <pre id="report" hidden></pre>
+          <div class="preview-layout">
+        <div class="layer-card"><div class="subheading"><h3>逐层俯视预览</h3><label>Y <input id="layer-y" type="number"></label></div><input id="layer-slider" type="range"><canvas id="layer-canvas" width="800" height="420" aria-label="投影逐层俯视图"></canvas><div class="preview-caption"><span>俯视：X 横向，Z 纵向；颜色按方块类型区分</span><span id="layer-info"></span></div></div>
+        <div class="materials-card" id="materials">
+          <div class="subheading"><h3>备料清单</h3><button class="text-button" id="stock-export">导出完整 CSV</button></div>
+          <strong id="stock-summary" aria-live="polite"></strong>
+          <progress id="stock-progress" aria-label="备料进度" value="0" max="1"></progress>
+          <div class="stock-controls">
+            <input id="material-search" type="search" placeholder="搜索方块 ID" aria-label="搜索方块 ID">
+            <select id="stack-size" aria-label="估算每组数量"><option value="64">64 个 / 组</option><option value="16">16 个 / 组</option><option value="1">按单个计</option></select>
+            <label><input type="checkbox" id="only-needed"> 只看缺料</label><button class="text-button" id="stock-reset">清空已备</button>
+          </div>
+          <div class="table-wrap" id="material-list"></div>
+          <button id="stock-more" class="text-button" hidden>再显示 80 种</button>
+          <small>按非空气方块估算。手动填写已备数量，组数按所选规格统一折算。切换投影后清空。</small>
+        </div>
+
+      </div>
+      <details class="command-details"><summary>查看前 100 条优化指令</summary><pre id="command-preview"></pre></details>
+    </section>
+
+<section class="card" id="site">
+  <div class="section-heading"><div><span class="eyebrow">DIRECT BUILD　/　1.0.0</span><h2>免启动建造</h2></div><span class="format-tag">无需启动游戏或安装模组</span></div>
+  <div id="site-source" class="build-source">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-5 9 5v10l-9 5-9-5zm0 0 9 5 9-5m-9 5v10M7 5l9 5"/></svg>
+    <div><strong id="site-source-name">尚未导入投影</strong><span id="site-source-note">选择建筑文件，再核对目标位置</span></div>
+    <button type="button" id="site-source-action" class="text-button">导入投影</button>
+  </div>
+  <div class="site-layout">
+    <fieldset id="site-form">
+      <div class="site-tabs"><button id="site-local" aria-pressed="true">存档副本</button><button id="site-player" aria-pressed="false">玩家进服</button><button id="site-remote" aria-pressed="false">RCON</button></div>
+      <section id="site-picker" aria-labelledby="site-version-title">
+        <script type="application/json" id="java-catalog">__JAVA_CATALOG__</script>
+        <div class="site-center"><b id="site-version-title">Java 版本</b><button type="button" id="site-sync" class="text-button">刷新版本</button></div>
+        <div id="site-channels" class="release-bar" role="group" aria-label="版本类型">
+          <button type="button" data-track="all">全部</button>
+          <button type="button" data-track="release">正式版</button>
+          <button type="button" data-track="snapshot">快照版</button>
+          <button type="button" data-track="preview">预发布 / RC</button>
+        </div>
+        <select aria-label="Java 版本" id="site-version"></select>
+        <input type="search" id="site-filter" aria-label="搜索全部 Java 版本" placeholder="搜索全部版本，如 26.4-snapshot-10" autocomplete="off">
+        <small id="site-version-info" role="status">正在读取版本…</small>
+        <div class="version-match" id="site-match" hidden>
+          <span id="site-match-note"></span><button type="button" id="site-match-button">使用此版本</button>
+        </div>
+        <small id="site-direct" hidden>快照版、预发布版和 RC 请使用正版直连（需 Client ID）或获授权的离线私服。ViaProxy 和 MCC 仅支持部分正式版。</small>
+      </section>
+      <div id="site-zip">
+        <label class="site-file"><strong id="site-file-label">＋ 选择世界 ZIP</strong><small>包含 level.dat · 最大 1 GiB · 原件不变</small><input type="file" id="site-file" accept=".zip,application/zip"></label>
+        <small>请先退出世界，压缩完整存档目录。只写入已经生成、与目标版本一致的区块。</small>
+      </div>
+      <div hidden id="site-hosts">
+        <label>Java 版服务器地址<input autocomplete="off" id="site-host" placeholder="主机名或 IP，不含端口"></label>
+        <div class="site-pair"><label>游戏端口<input type="number" id="site-game" value="25565"></label><label id="site-port-row">RCON 端口<input type="number" id="site-port" value="25575"></label></div>
+        <div id="site-user" hidden>
+          <label>登录方式<select id="site-identity"><option value="via">正版 · ViaProxy（正式版）</option><option value="mcc">正版 · MCC（正式版）</option><option value="microsoft">正版直连 · Client ID（含快照版）</option><option value="local">获授权的离线私服（含快照版）</option></select></label>
+          <label class="inline-check" id="site-auto-row"><input id="site-auto-code" type="checkbox">自动复制新设备码</label>
+          <div id="site-companion" hidden>
+            <label>Java 版角色名<input id="site-role" maxlength="16" autocomplete="off" placeholder="游戏内名称，非邮箱"></label>
+            <label id="site-link-row">连接方式<select id="site-link"><option value="auto">后台启动 MCC EA13</option><option value="manual">旧脚本配对 · 519</option></select></label>
+            <small id="site-setup"></small>
+            <small>请仅在可信的个人设备上使用。核对目标并确认后才会启动连接。请在微软官方页面授权，勿分享验证码或配对文件。</small>
+          </div>
+          <div id="site-ms" hidden>
+            <div id="site-app-row">
+              <label>项目配置 · 公开 Client ID<input autocomplete="off" id="site-app" placeholder="填入获准访问 Java API 的应用 ID"></label>
+              <small>此包未预置项目 ID。正版登录需项目获得授权，玩家无需订阅 Azure。自有离线服可在上方切换登录方式。</small>
+            </div>
+            <div class="tools"><button id="site-login">登录 Microsoft</button><button id="site-logout" hidden>退出账号</button></div>
+            <div id="site-authorization" hidden>
+              <div class="site-center"><b>微软设备验证</b><span id="site-auth-expiry"></span></div>
+              <div class="code-row"><strong id="site-code"></strong><button class="text-button" id="site-copy-code">复制代码</button></div>
+              <div class="code-actions"><button class="button secondary" id="site-open-ms">去微软验证 ↗</button>
+              <button type="button" class="text-button" id="site-new-code">重新取码</button></div>
+              <small id="site-code-hint" role="status"></small>
+              <small>仅在微软官方页面输入上方验证码，请核对应用名称，勿向他人转发。</small>
+            </div>
+            <div id="site-account" role="status">尚未登录</div>
+          </div>
+          <div id="site-private" hidden>
+            <label>我的离线角色名<input id="site-nickname" maxlength="16" autocomplete="off" placeholder="3～16 位字母、数字或下划线"></label>
+            <label class="check-row"><input type="checkbox" id="site-authorized">我有此私服和该角色的使用授权，已获准自动建造。</label>
+            <small>仅限已采用离线模式的私服。不会代填登录插件的密码，也不会跳过正版验证。</small>
+          </div>
+          <label>建造方式<select id="site-method"><option value="commands">玩家指令 · 需相应权限</option><option value="hand">快捷栏放置 · 使用已有材料</option></select></label>
+          <small id="site-policy"></small>
+        </div>
+        <div id="site-admin">
+        <label>RCON 密码<input type="password" id="site-password" placeholder="仅确认后发送" autocomplete="off"></label>
+        <label class="check-row"><input type="checkbox" id="site-load">允许临时加载目标区块，可能生成新地形</label>
+        <small>需启用服务器状态查询和 RCON。密码明文传输，仅限可信内网或 VPN。断线后请检查临时加载，已执行操作无法自动撤回。</small></div>
+      </div>
+      <div class="site-dimension"><label>目标维度<select id="site-dim"><option value="overworld">主世界</option><option value="the_nether">下界</option><option value="the_end">末地</option></select></label></div>
+      <div class="site-center"><b id="site-anchor">底部中心</b><button class="text-button" id="site-copy">沿用放置坐标</button></div>
+      <div id="site-pos"></div>
+      <div class="site-rotate"><button id="site-left">↶ 左转 90°</button><b id="site-turn">+0°</b><button id="site-right">右转 90° ↷</button></div>
+      <small>相对当前投影追加旋转。沿用上方的区域、替换方式、物品与实体设置，以及编辑器内的修改。</small>
+    </fieldset>
+    <div class="site-scene">
+      <div class="viewport">
+        <div class="tools"><b id="site-name">建筑缩略图</b><span id="site-pose"></span></div>
+        <canvas id="site-canvas" width="960" height="564" aria-label="目标位置建筑等距预览"></canvas>
+        <div class="site-center"><span>仅显示建筑，不含目标地形</span><button class="text-button" id="site-view">转动视角 ↻</button></div>
+      </div>
+      <div id="site-risk" hidden role="status"></div>
+      <div id="site-report" aria-live="polite">导入投影后，选择存档或服务器并核对预览。</div>
+      <label class="check-row" id="site-ack"><input type="checkbox" id="site-check" disabled>我已核对目标与范围，信任投影中的 NBT 和指令，并已备份世界。</label>
+      <div class="tools" id="site-actions">
+        <button class="button secondary" id="site-preview">核对预览</button>
+        <button class="button primary" id="site-start" disabled>确认生成副本</button>
+        <button class="button danger" id="site-cancel" hidden>取消任务</button>
+      </div>
+      <div id="site-task" hidden><strong id="site-task-title"></strong><span id="site-task-count"></span></div>
+      <progress id="site-meter" hidden></progress>
+      <div id="site-log" role="status"></div>
+      <div id="site-device-panel" hidden>
+        <div class="site-center"><b>微软设备验证</b><span id="site-expiry"></span></div>
+        <div class="code-row"><strong id="site-device"></strong><button type="button" class="text-button" id="site-copy-device">复制代码</button></div>
+        <div class="code-actions"><button class="button primary" id="site-verify">去微软验证 ↗</button><button id="site-renew" class="button secondary" hidden>重新取码</button></div>
+        <label class="inline-check"><input id="site-auto-now" type="checkbox">自动复制新设备码</label>
+        <small id="site-device-hint" role="status"></small>
+        <small id="site-destination"></small>
+        <small>仅在微软页面授权，核对应用名。设备码仅限本人使用，请勿转发。</small>
+      </div>
+      <div id="site-pair-panel" hidden>
+        <button class="button secondary" id="site-bridge">保存本次配对文件</button>
+        <p id="site-help"></p>
+      </div>
+      <button class="button primary" id="site-save" hidden>保存建造后的 ZIP</button>
+    </div>
+  </div>
+</section>
+    <section class="card muted-card" id="execute-section">
+      <div class="section-heading"><div><span class="eyebrow">STEP 03</span><h2>连接游戏并还原</h2></div><span class="format-tag">可随时暂停 / 停止</span></div>
+      <div id="agent-panel" class="channel-panel">
+        <div class="notice"><strong>进程内 Agent 模式</strong><span>将轻量 Java Agent 附加到游戏 JVM，在游戏内部直接调用指令接口执行。不模拟键鼠、不打开聊天栏、不抢窗口焦点、不覆盖剪贴板，可边玩边执行。单人世界需开启作弊；服务器上需有对应指令权限。</span></div>
+        <div class="process-toolbar"><button id="refresh-processes" class="button secondary">刷新游戏进程</button><button id="test-agent" class="button secondary">测试 Agent 连接</button><label class="inline-check"><input id="all-java" type="checkbox">显示全部 Java 进程</label><span id="process-status"></span></div>
+        <label>选择 Minecraft 进程<select id="process-select"><option value="">请先刷新进程</option></select></label>
+        <div id="process-info" class="process-info">进程参数只读检测；开始还原或测试连接时会向游戏 JVM 附加轻量 Agent。</div>
+        <div id="agent-test-result" class="process-info hidden"></div>
+        <label class="jdk-label">Attach Java / JDK 路径（可选，留空自动按游戏 Java 版本匹配）<input id="jdk-path" type="text" placeholder="例如 E:\java21\jdk\jdk21 或 D:\zulu17.64.17-ca-jdk17.0.18-win_x64" autocomplete="off"></label>
+        <button id="read-log" class="text-button hidden">读取 latest.log 末尾 80 行</button><pre id="game-log" class="game-log hidden"></pre>
+      </div>
+      <details class="tweaks"><summary>兼容模式 · 仅通过 Agent 读取方块</summary><div class="tools"><label>角点 A<input id="capA" placeholder="0 64 0"></label><label>角点 B<input id="capB" placeholder="8 72 8"></label><label>存档 DataVersion<input id="version" type="number" placeholder="数字版本号"></label><button id="capture">读取并下载</button></div><small>需先选择进程并加载区块。最多 25 万格，此处仅采集方块状态。要采集物品和实体，请使用上方「世界采集」。</small></details>
+      <label class="check-row"><input id="skip-existing" type="checkbox" checked><span><strong>世界检测并跳过已一致的方块（推荐）</strong><small>开始还原前由进程内 Agent 读取目标位置实时方块；替换模式下仍会还原方块实体数据。检测只比较方块状态，不检查物品和实体。</small></span></label>
+      <div class="execution-settings"><label>每条指令间隔（秒）<input id="command-delay" type="number" min="0" max="5" step="0.01" value="0.05"></label></div>
+      <div id="consent-wrap" hidden><label class="check-row"><input type="checkbox" id="confirm-contents"><span><strong>我信任该文件并已核对附加数据</strong><small>替换会覆盖容器内容，重复执行会再次生成实体。请检查命令方块和其他可执行数据。</small></span></label></div>
+      <label class="check-row confirm-row"><input id="confirm-build" type="checkbox"><span><strong>我已备份世界，并核对放置中心点、世界边界和覆盖范围</strong><small>还原会修改目标世界；操作无法由本软件自动撤销</small></span></label>
+      <div class="build-controls"><button id="start-build" class="button build-button" disabled>开始还原建筑</button><button id="pause-build" class="button secondary hidden">暂停</button><button id="resume-build" class="button primary hidden">继续</button><button id="stop-build" class="button danger hidden">停止任务</button></div>
+      <div id="build-progress-panel" class="progress-panel hidden"><div class="progress-heading"><strong id="build-message">等待执行</strong><span id="build-count">0 / 0</span></div><div class="progress-track"><div id="build-progress"></div></div><div class="progress-meta"><span id="build-transport"></span><span id="build-failures"></span></div><pre id="build-log" class="build-log"></pre></div>
+      <div class="export-row"><span>不想直接连接游戏？可以生成数据包函数后自行检查。</span><button id="export-function" class="button secondary" disabled>导出 .mcfunction</button></div>
+    </section>
+
+    <section class="limits"><h2>还原范围与注意事项</h2><div><p><strong>保留</strong>方块 ID 与常见方向状态，支持多区域、负坐标、旋转、镜像和连续方块 fill 合并。</p><p><strong>不还原</strong>投影未保存的数据、计划刻与生物群系；模组方块要求目标游戏安装相同模组。</p><p><strong>建议</strong>先创造模式备份世界小范围测试。大型建筑应分区域执行；游戏版本低于投影版本时，部分方块会失败。</p></div></section>
+  </main>
+  <footer>Litematica Restorer · 本地工具 · JVM 进程内 Agent 指令执行 · 不读写游戏内存字节</footer>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/app.js"></script>
+<script src="/static/studio.js"></script><script src="/static/capture.js"></script><script src="/static/deploy.js"></script><script src="/static/design.js"></script></body>
+</html>

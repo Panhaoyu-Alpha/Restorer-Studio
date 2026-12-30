@@ -1,0 +1,98 @@
+{
+  "x86_64.tar.gz": [
+    "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "482ab7e324d42b0701f9ae88a8a86e9591b84a9a89d69e91d760796474609aad"
+  ],
+  "aarch64.tar.gz": [
+    "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "377068f63325422b75679c9c1b3f9a73d5630ea545b289cfe4bc6b969dfd1c20"
+  ],
+  "linux-x64.jdk": [
+    "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz",
+    "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0"
+  ],
+  "windows-x64.mods": [
+    "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jmods_x64_windows_hotspot_25.0.5.1_2.zip",
+    "27262773630249d4173336a35dd8c10636f18a167a648b1dede6380c07d0f39e"
+  ],
+  "linux-aarch64.mods": [
+    "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jmods_aarch64_linux_hotspot_25.0.5.1_2.tar.gz",
+    "f82ed3990f3921f04936727c65943f4ee76a9aefca246d49e9fe9990f1187f41"
+  ],
+  "windows-aarch64.jdk": [
+    "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jdk25.0.5.1-win_aarch64.zip",
+    "c37778de9e4bbb05aa5357251b36430e371c3ed001784f3792fe4cd4defcefdd"
+  ],
+  "amd64.zip": [
+    "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip",
+    "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
+  ],
+  "arm64.zip": [
+    "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-arm64.zip",
+    "3065efc3d382d1cda66757ac71ade11904fa6e350f5a97eb74811acd71ba5532"
+  ],
+  "linux_aarch64/cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl": [
+    "https://files.pythonhosted.org/packages/44/de/f98430906df1545ffde0d543dd124a7a439bc2cd32b36b9c53f805df7333/cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+    "68e62fe11f30d5ca8289242866f0a5291402d8529ca2178ab8afc5c9694ae890"
+  ],
+  "linux_aarch64/cryptography-50.0.0-cp311-abi3-manylinux_2_28_aarch64.whl": [
+    "https://files.pythonhosted.org/packages/7d/ff/b6ce0954962e7f7b969f850a883744197bb3910bdfd7b6da162eab7d9f68/cryptography-50.0.0-cp311-abi3-manylinux_2_28_aarch64.whl",
+    "a1b30560f2acc95aa8b2e06e716a13dbfc97314747b80d9707e307f77b40d6b3"
+  ],
+  "linux_aarch64/psutil-7.2.2-cp36-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl": [
+    "https://files.pythonhosted.org/packages/63/65/37648c0c158dc222aba51c089eb3bdfa238e621674dc42d48706e639204f/psutil-7.2.2-cp36-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
+    "b0726cecd84f9474419d67252add4ac0cd9811b04d61123054b9fb6f57df6e9e"
+  ],
+  "linux_aarch64/pycparser-3.12-py3-none-any.whl": [
+    "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+    "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+  ],
+  "linux_x86_64/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": [
+    "https://files.pythonhosted.org/packages/b1/db/dceb9dd5b231e1da801793f8acc9f3c52a7e1afe40bb1aae37e02b0faad5/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf"
+  ],
+  "linux_x86_64/cryptography-50.0.0-cp311-abi3-manylinux_2_28_x86_64.whl": [
+    "https://files.pythonhosted.org/packages/6b/72/a1116d683a6d7ece94590013882515de087edf9ef0e6292aae615a44df73/cryptography-50.0.0-cp311-abi3-manylinux_2_28_x86_64.whl",
+    "b42a28c1844fd9de8f3f7d540e36b66f3a9c83fceac7170ebc7a6a19edd9dcae"
+  ],
+  "linux_x86_64/psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl": [
+    "https://files.pythonhosted.org/packages/b5/70/5d8df3b09e25bce090399cf48e452d25c935ab72dad19406c77f4e828045/psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl",
+    "076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9"
+  ],
+  "linux_x86_64/pycparser-3.12-py3-none-any.whl": [
+    "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+    "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+  ],
+  "win_amd64/cffi-2.1.1-cp312-cp312-win_amd64.whl": [
+    "https://files.pythonhosted.org/packages/d9/79/615cc094e2fb508cade7de88d3b4f6c4ec2bab695c97bce9153dc65aadf5/cffi-2.1.1-cp312-cp312-win_amd64.whl",
+    "f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a"
+  ],
+  "win_amd64/cryptography-46.0.5-cp311-abi3-win_amd64.whl": [
+    "https://files.pythonhosted.org/packages/e9/5a/ac0f49e48063ab4255d9e3b79f5def51697fce1a95ea1370f03dc9db76f6/cryptography-46.0.5-cp311-abi3-win_amd64.whl",
+    "38946c54b16c885c72c4f59846be9743d699eee2b69b6988e0a00a01f46a61a4"
+  ],
+  "win_amd64/psutil-7.2.2-cp37-abi3-win_amd64.whl": [
+    "https://files.pythonhosted.org/packages/b4/90/e2159492b5426be0c1fef7acba807a03511f97c5f86b3caeda6ad92351a7/psutil-7.2.2-cp37-abi3-win_amd64.whl",
+    "eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988"
+  ],
+  "win_amd64/pycparser-3.12-py3-none-any.whl": [
+    "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+    "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+  ],
+  "win_arm64/cffi-2.1.1-cp312-cp312-win_arm64.whl": [
+    "https://files.pythonhosted.org/packages/70/c6/d0ea84713fe46b243a436a18fcd47d639732747e21635c8a27191b06dc30/cffi-2.1.1-cp312-cp312-win_arm64.whl",
+    "7bde5e4cc5c10140859842b9d383af292b22639a4dffb725314baf45968cef80"
+  ],
+  "win_arm64/cryptography-51.0.1-cp311-abi3-win_arm64.whl": [
+    "https://files.pythonhosted.org/packages/ce/fd/4eb773148aec8a4e7e862561cc48782bdc9885f28b70315c6ed49e532f9c/cryptography-51.0.1-cp311-abi3-win_arm64.whl",
+    "4f5bfcf5736c4ab02a0fe25ae0fd1f9fc4153632e52bbe4a6f61a2cdd89d8ebe"
+  ],
+  "win_arm64/psutil-7.2.2-cp37-abi3-win_arm64.whl": [
+    "https://files.pythonhosted.org/packages/8c/c7/7bb2e321574b10df20cbde462a94e2b71d05f9bbda251ef27d104668306a/psutil-7.2.2-cp37-abi3-win_arm64.whl",
+    "8c233660f575a5a89e6d4cb65d9f938126312bca76d8fe087b947b3a1aaac9ee"
+  ],
+  "win_arm64/pycparser-3.12-py3-none-any.whl": [
+    "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+    "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+  ]
+}

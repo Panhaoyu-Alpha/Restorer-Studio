@@ -1,0 +1,18 @@
+<section class="card" id="phone">
+ <div class="phone-head"><div><span class="eyebrow">ANDROID　/　LOCAL</span><h2>启动器与游戏进程</h2></div><button class="button secondary" onclick="phoneRefresh()">刷新检测</button></div>
+ <div class="phone-head"><small id="runtime-label">内置 Java</small><button class="button secondary" id="termux-open">打开 Termux 终端</button></div>
+ <div id="devices"><small>正在检测 FCL 和 ZL2…</small></div>
+ <div id="usage-note"></div>
+ <details class="tweaks" id="pairing">
+ <summary>连接游戏 JVM · 无需安装模组</summary>
+ <p>只有完成配对的游戏进程才能用于实时采集和还原。离线编辑无需配对。确认启动器允许预加载 Java Agent，使用 Java 25 和原版 26.1+。</p>
+ <label>选择启动器<select id="pair-type"><option value="0">FCL</option><option value="1">Zalith Launcher 2</option></select></label>
+ <p>① 导出配对文件到启动器可读取的目录。文件含本机配对密钥，勿分享或上传。不要放入 mods。</p>
+ <button class="button primary" id="pair-export">导出 FCL 配对 JAR</button>
+ <p>② 填写启动器可读取的实际绝对路径。文件选择器返回的 content:// 地址不能作 JVM 路径。请使用没有空格的路径。</p>
+ <input id="pair-path" autocomplete="off" placeholder="/实际路径/Restorer-FCL.jar" aria-label="配对 JAR 实际路径">
+ <div class="tools"><code id="pair-example"></code><button id="pair-copy">复制 JVM 参数</button></div>
+ <p>③ 将参数加入对应游戏实例的 JVM 参数，完全重启游戏。进入世界后返回这里刷新检测，再到「世界采集」选择 PID。建议使用分屏或小窗。</p>
+ <p>若启动器禁用 Agent、裁剪了 java.instrument 或无法读取该文件，请移除参数。卸载本工具、删除或移动 JAR 前也请先移除启动参数。</p>
+ </details>
+</section>
