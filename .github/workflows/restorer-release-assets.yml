@@ -1,0 +1,40 @@
+name: Attach Restorer Studio v1.0.0 desktop assets
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Confirm uploading the two checked v1.0.0 desktop archives to the draft release
+        required: true
+        type: choice
+        options: [upload-v1.0.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Panhaoyu-Alpha/Restorer-Studio' && inputs.confirm == 'upload-v1.0.0' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch only the temporary transfer commit and check archive digests
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q transfer
+          cd transfer
+          git remote add origin https://github.com/Panhaoyu-Alpha/Restorer-Studio.git
+          git fetch --no-tags --depth=1 origin refs/tags/asset-transfer-503921471
+          git checkout --detach FETCH_HEAD
+          for f in Restorer-1.0.0-Linux-Universal.tar.gz Restorer-1.0.0-Windows-Universal.zip; do
+            cat "$f".part* > "$RUNNER_TEMP/$f"
+          done
+          cd "$RUNNER_TEMP"
+          test "$(sha256sum Restorer-1.0.0-Linux-Universal.tar.gz | cut -d' ' -f1)" = 527ca24cd3ba4b9f9ebae20d85e968b5190882187348d2d89a5f2fd08b94a67d
+          test "$(sha256sum Restorer-1.0.0-Windows-Universal.zip | cut -d' ' -f1)" = 8fca323659368529879a201ea9514d6c822a9f82d3eb7d2b7119683a0e7d3ca0
+      - name: Upload only to the v1.0.0 draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/Panhaoyu-Alpha/Restorer-Studio/releases/503921471 | jq -e '.draft and .tag_name == "v1.0.0"'
+          gh release upload v1.0.0 "$RUNNER_TEMP/Restorer-1.0.0-Windows-Universal.zip" "$RUNNER_TEMP/Restorer-1.0.0-Linux-Universal.tar.gz" --repo Panhaoyu-Alpha/Restorer-Studio --clobber
