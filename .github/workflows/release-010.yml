@@ -1,0 +1,47 @@
+name: Restorer Studio 0.1.0 · Draft
+'on':
+  push:
+    branches: ['release/stage-0.1.0-cb950f7d']
+    paths: ['.github/workflows/release-010.yml']
+permissions:
+  contents: write
+concurrency:
+  group: restorer-publish-010
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'Sys-SetupWin11/Restorer-Studio' && github.ref == 'refs/heads/release/stage-0.1.0-cb950f7d'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Draft signed release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          from pathlib import Path
+          import os,subprocess,json,hashlib
+          repo=os.environ["GITHUB_REPOSITORY"]
+          target='cb950f7d003a213fe821193fd57d369c38269878'
+          tag="v0.1.0"
+          assert repo=="Sys-SetupWin11/Restorer-Studio"
+          def api(path,body=None):
+              args=['gh','api','repos/'+repo+'/'+path]
+              if body is not None:args+=['-X','POST','--input','-']
+              return json.loads(subprocess.check_output(args,input=json.dumps(body).encode() if body is not None else None))
+          assert api("branches/main")['commit']['sha']==target
+          assert not any(r['tag_name']==tag for r in api("releases?per_page=100"))
+          assert not any(t['name']==tag for t in api("tags?per_page=100"))
+          def read(sha):
+              return subprocess.check_output(['gh','api','repos/'+repo+'/git/blobs/'+sha,'-H','Accept: application/vnd.github.raw+json'])
+          assets= [{'name': 'Restorer-Studio-Features-zh-CN.md', 'file': 'release/功能介绍.md', 'size': 6095, 'sha256': 'b3a1d8f350656360584f45936dcb05ca0bd2350e1ef1e85bc08a03ed6c0f8fa3', 'parts': [{'start': 0, 'size': 6095, 'sha': '18644341216b6069583d1dd44b7da4f59ca895a9'}]}, {'name': 'Restorer-Studio-0.1.0-Source.zip', 'file': 'publish/Restorer-Studio-0.1.0-Source.zip', 'size': 1999961, 'sha256': '8bf8845b23e9a3bea2a461989a7d781dbee555334fbab17af0845110bcc62da4', 'parts': [{'start': 0, 'size': 1999961, 'sha': '6a4ac73a9c01e5262ca43ee864ef5ae210334727'}]}, {'name': 'Restorer-Studio-0.1.0-SHA256SUMS.txt', 'file': 'dist/Restorer-Studio-0.1.0-SHA256SUMS.txt', 'size': 482, 'sha256': '53d4bbfbb74224b1d7a8d73c37783d7f27309d9542d945f2d1aa1738207c9668', 'parts': [{'start': 0, 'size': 482, 'sha': 'fc37cd789d4b5df45d96e5ca611ea33d76f8efc5'}]}]
+          for a in assets:
+              b=b''.join(read(k['sha']) for k in a['parts'])
+              assert len(b)==a['size'] and hashlib.sha256(b).hexdigest()==a['sha256']
+              Path(a['name']).write_bytes(b)
+          r=api("releases",dict(tag_name=tag,name="Restorer Studio 0.1.0",target_commitish=target,draft=True,prerelease=False,body='## Restorer Studio 0.1.0\n\n在 Android、Windows 和 Linux 上采集、编辑与还原 Minecraft Java 版建筑。新用户可以在工作台打开「海岬灯塔」示例，无需登录即可预览、换材和导出投影。\n\n### 下载与安装\n\n| 平台 | 文件 | 用法 |\n| --- | --- | --- |\n| Android 8.0 及以上 | `Restorer-Studio-Android.apk` | 四架构通用 APK，下载后安装 |\n| Windows x64 / ARM64 | `Restorer-Studio-Windows.zip` | 完整解压后运行 `windows/Restorer.exe` |\n| Linux x64 / ARM64 | `Restorer-Studio-Linux.tar.gz` | 解压后进入 `linux` 目录并运行 `./Restorer` |\n\n**Android 迁移提醒**\u3000这个版本使用独立包名 `io.litematica.restorer.studio.mobile` 和新签名，可以与此前的 1.3.0 独立版并存。请先保留旧版并导出项目。新应用需要重新登录，实时采集请替换旧的 JVM 配对参数。\n\n### 功能亮点\n\n- **投影与备料**\u3000导入、编辑和导出 `.litematic` 与原版结构 `.nbt`。逐层查看容器和实体，按库存统计缺料，导出 CSV。\n- **建造预览**\u3000在世界副本上检查放置范围、覆盖方块和容器风险，支持仅填空气和另存世界 ZIP。\n- **正版进服**\u3000内置 ViaProxy 直接建造或测试登录成功后均会在本机保存已核对的角色。无本地倒计时，仍需上游授权保持有效。支持自动确认标准服务器规则，开启前请先阅读并同意相应规则。\n- **Android 采集**\u3000FCL 和 ZL2 已保存的单人世界支持 Shizuku、Root 或系统目录选择。实时游戏首次需要配对。终端顶部可直接返回工作台。\n\n请备份世界，仅在自己拥有或明确获准的世界使用。实际建造仍需手动确认，取消不会撤销已执行的操作。\n\n### 文档与校验\n\n[功能介绍](https://github.com/Sys-SetupWin11/Restorer-Studio/blob/v0.1.0/功能介绍.md) · [玩家进服](https://github.com/Sys-SetupWin11/Restorer-Studio/blob/v0.1.0/PLAYER.md) · [Android 指南](https://github.com/Sys-SetupWin11/Restorer-Studio/blob/v0.1.0/android/README.md) · [验证范围](https://github.com/Sys-SetupWin11/Restorer-Studio/blob/v0.1.0/VALIDATION.md)\n\n附件还提供完整源码包、中文功能介绍和 SHA-256 校验清单。清单对应手动上传的五份文件，GitHub 自动生成的 Source code 压缩包采用不同打包方式。\n'))
+          assert r['draft'] and r['target_commitish']==target
+          print("Draft ID",r['id'],flush=True)
+          for a in assets:
+              subprocess.run(["gh","release","upload",tag,a['name'],"--repo",repo],check=True)
+          print('Verified and uploaded source archive, guide and checksums')
