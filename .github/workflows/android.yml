@@ -15,7 +15,6 @@ jobs:
         shell: bash
     env:
       NDK_REVISION: '27.3.13750724'
-      APK_NAME: Restorer-0.1.0-Universal.apk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,6 +28,13 @@ jobs:
           java-version: |
             25
             21
+
+      - name: Read release version
+        id: version
+        run: |
+          version=$(python scripts/release_version.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "APK_NAME=Restorer-$version-Universal.apk" >> "$GITHUB_ENV"
 
       - name: Prepare Android NDK r27d and build tools
         run: |
@@ -82,13 +88,13 @@ jobs:
           python android/tests/check_browser.py "$apk" --firefox
           unzip -q "$apk" 'assets/studio/static/*' -d "$RUNNER_TEMP/apk-ui"
           python -m tests.player_ui --static "$RUNNER_TEMP/apk-ui/assets/studio/static"
-          cp "$apk" "$RUNNER_TEMP/Restorer-Studio-0.1.0-debug.apk"
-          sha256sum "$RUNNER_TEMP/Restorer-Studio-0.1.0-debug.apk"
+          cp "$apk" "$RUNNER_TEMP/Restorer-Studio-debug.apk"
+          sha256sum "$RUNNER_TEMP/Restorer-Studio-debug.apk"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Restorer-Studio-0.1.0-debug
-          path: ${{ runner.temp }}/Restorer-Studio-0.1.0-debug.apk
+          name: Restorer-Studio-${{ steps.version.outputs.version }}-debug
+          path: ${{ runner.temp }}/Restorer-Studio-debug.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 3

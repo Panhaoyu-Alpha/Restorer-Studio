@@ -14,3 +14,7 @@
 - 若日志提示依赖下载失败或摘要不同，检查上游地址及版本。Termux 使用滚动仓库，旧版软件包可能被移除。可在本地构建时将可信、摘要匹配的文件放入 `RESTORER_RUNTIME` 或 `ANDROID_CACHE`。不要跳过校验。每次签名和打包时间不同，各次 APK 摘要会变化。
 
 参考 [GitHub 手动触发](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)、[多 JDK 配置](https://github.com/actions/setup-java#multiple-jdks-and-maven-toolchains)、[NDK r27d](https://github.com/android/ndk/releases/tag/r27d)、[Playwright CI](https://playwright.dev/python/docs/ci)。
+
+## 正式发行
+
+三端发布和长期证书配置见 [RELEASE.md](../RELEASE.md)。测试工作流仍使用临时证书，不会公开发布。

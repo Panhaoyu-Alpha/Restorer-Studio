@@ -1,12 +1,14 @@
-"""Universal 0.1.0 APK from this tree. Build on Linux with JRE 21 and Python 3.11+."""
+"""Universal APK from this tree. Build on Linux with JRE 21 and Python 3.11+."""
 from pathlib import Path
 import embedded
 from verify_apk import verify
+import xml.etree.ElementTree as ET
 import os,sys,shutil,subprocess,zipfile,hashlib,json,re,concurrent.futures,secrets
 A=Path(__file__).resolve().parent
 P=A.parent
 D=Path(os.environ.get("ANDROID_CACHE",A/"cache")).resolve()
 B=D/"build"
+VERSION=ET.parse(A/"AndroidManifest.xml").getroot().attrib["{http://schemas.android.com/apk/res/android}versionName"]
 TOOLS=D/"android-15"
 JAR=D/"android-35/android.jar"
 ABI=("arm64-v8a","armeabi-v7a","x86","x86_64")
@@ -128,6 +130,10 @@ def static():
     s=s.replace('未找到游戏，请进入世界后刷新','未配对游戏 JVM，请先配对').replace('$("scan-help").open = true;', '$("pairing").open = true;')
     p.write_text(s+"\n"+extra("mobile.js")+"\n"+extra("navigation.js"))
 def build():
+    store=Path(os.environ.get("RESTORER_KEY",D/"local.p12"))
+    password=os.environ.get("RESTORER_PASSWORD")
+    if os.environ.get("RESTORER_REQUIRE_EXISTING_KEY")=="1" and (not store.is_file() or not password):
+        raise RuntimeError("Release requires an existing signing key and password")
     deps()
     if B.exists():shutil.rmtree(B)
     B.mkdir()
@@ -163,8 +169,6 @@ def build():
         z.write(B/"classes.dex","classes.dex")
         for f in (B/"lib").rglob("*.so"):z.write(f,str(f.relative_to(B)))
     run(TOOLS/"zipalign","-f","-P","16","4",B/"raw.apk",B/"aligned.apk")
-    store=Path(os.environ.get("RESTORER_KEY",D/"local.p12"))
-    password=os.environ.get("RESTORER_PASSWORD")
     if not store.exists():
         if not password:password=secrets.token_urlsafe(32)
         os.environ["RESTORER_PASSWORD"]=password
@@ -174,5 +178,5 @@ def build():
     run(TOOLS/"apksigner","sign","--ks",store,"--ks-pass","env:RESTORER_PASSWORD","--v4-signing-enabled","false","--out",candidate,B/"aligned.apk")
     run(TOOLS/"apksigner","verify","--verbose",candidate)
     verify(candidate,B)
-    candidate.replace(D/"Restorer-0.1.0-Universal.apk")
+    candidate.replace(D/f"Restorer-{VERSION}-Universal.apk")
 if __name__=="__main__":build()

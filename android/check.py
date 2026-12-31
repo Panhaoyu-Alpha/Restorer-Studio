@@ -5,7 +5,9 @@ D=Path(sys.argv[1]).resolve()
 ROOT=Path(__file__).resolve().parents[1]
 from urllib.request import Request, urlopen
 from verify_apk import verify, APP
-apk=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else D/'Restorer-0.1.0-Universal.apk'
+import xml.etree.ElementTree as ET
+VERSION=ET.parse(Path(__file__).resolve().parent/"AndroidManifest.xml").getroot().attrib["{http://schemas.android.com/apk/res/android}versionName"]
+apk=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else D/f'Restorer-{VERSION}-Universal.apk'
 verify(apk)
 with tempfile.TemporaryDirectory() as t:
     work=Path(t)

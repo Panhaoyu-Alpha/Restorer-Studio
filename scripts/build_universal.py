@@ -3,6 +3,12 @@ import argparse,hashlib,json,os,platform,shutil,subprocess,sys,tarfile,zipfile,t
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
+if __package__:
+    from .release_version import version
+else:
+    from release_version import version
+
+VERSION=version(ROOT)
 PINS=json.loads(Path(__file__).with_name('universal.json').read_text())
 MODULES='java.se,jdk.attach,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.unsupported,jdk.zipfs,jdk.management,jdk.naming.dns,jdk.charsets,jdk.net,jdk.security.auth,jdk.jfr,jdk.localedata,jdk.httpserver,jdk.security.jgss,jdk.management.agent'
 
@@ -125,9 +131,9 @@ def build():
             if (ROOT/f).exists():shutil.copy2(ROOT/f,root/f)
         shutil.copy2(ROOT/'scripts/universal.json',root)
         if opts.pack:
-            if win:(opts.dest/'Restorer-0.1.0-Windows-Universal.zip').unlink(missing_ok=True)
-            if win:run('zip','-q','-r',opts.dest/'Restorer-0.1.0-Windows-Universal.zip','windows',cwd=opts.dest)
-            else:run('tar','-C',opts.dest,'-czf',opts.dest/'Restorer-0.1.0-Linux-Universal.tar.gz','linux')
+            if win:(opts.dest/f'Restorer-{VERSION}-Windows-Universal.zip').unlink(missing_ok=True)
+            if win:run('zip','-q','-r',opts.dest/f'Restorer-{VERSION}-Windows-Universal.zip','windows',cwd=opts.dest)
+            else:run('tar','-C',opts.dest,'-czf',opts.dest/f'Restorer-{VERSION}-Linux-Universal.tar.gz','linux')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser()
