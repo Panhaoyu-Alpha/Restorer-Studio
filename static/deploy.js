@@ -819,12 +819,12 @@
         const result=await call("ticket",{job:savedJob});
         const a=document.createElement("a");
         a.href="/api/site/save?ticket="+result.ticket;
-        a.download="Restorer-world-0.1.0.zip";
+        a.download="Restorer-world.zip";
         a.click();return;
       }
       const r=await fetch("/api/site/download?job="+encodeURIComponent(savedJob),{headers:{"X-Restorer-Token":token}});
       if(!r.ok)throw Error((await r.json()).error);
-      await download(await r.blob(),"Restorer-world-0.1.0.zip");
+      await download(await r.blob(),"Restorer-world.zip");
     }catch(e){error(e)}finally{el("save").disabled=false}
   };
   window.addEventListener("appearancechange",()=>{cachedCells=null;draw()});

@@ -6,6 +6,7 @@ import threading
 import unittest
 from pathlib import Path
 
+from restorer import __version__
 from restorer.web import make_server
 from tests.nbt_helper import make_litematic
 
@@ -58,6 +59,17 @@ class WebIntegrationTests(unittest.TestCase):
             self.assertNotIn(b"rcon", asset_content.lower())
         status, content = self.request("GET", "/api/health", authorized=False)
         self.assertEqual(status, 403)
+
+    def test_http_release_identity_matches_package(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            connection.request("GET", "/")
+            response = connection.getresponse()
+            self.assertEqual(response.status, 200)
+            self.assertTrue(response.getheader("Server").startswith(f"RestorerStudio/{__version__} "))
+            response.read()
+        finally:
+            connection.close()
 
     def test_player_has_versions_before_first_refresh(self):
         status, page = self.request("GET", "/", authorized=False)

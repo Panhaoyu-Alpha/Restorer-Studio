@@ -9,7 +9,7 @@ import threading
 import time
 import shutil
 from .deploy import Site
-from . import appearance
+from . import appearance, __version__
 import json
 import mimetypes
 import traceback
@@ -51,7 +51,7 @@ def make_server(
     site.helper = static_dir / "via_helper.py"
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "LitematicaRestorer/0.1.0"
+        server_version = f"RestorerStudio/{__version__}"
 
         def parse_request(self):
             if not super().parse_request():
@@ -105,7 +105,7 @@ def make_server(
                         self.send_header("Cache-Control", "no-store")
                         self.send_header(
                             "Content-Disposition",
-                            'attachment; filename="Restorer-world-0.1.0.zip"',
+                            'attachment; filename="Restorer-world.zip"',
                         )
                         self.end_headers()
                         shutil.copyfileobj(f, self.wfile, 256 * 1024)

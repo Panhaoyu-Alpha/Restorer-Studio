@@ -2,7 +2,7 @@
 
 ## 0.1.0 版本调整与功能介绍
 
-三端功能统一，软件名称统一为 Restorer Studio。版本字段、HTTP 服务标识和新导出的存档 ZIP 文件名使用 0.1.0。面向玩家的 [功能介绍](功能介绍.md) 同时放在本源码包和两套桌面包的启动程序旁。
+三端功能统一，软件名称统一为 Restorer Studio。版本字段和 HTTP 服务标识与源码版本一致。当前源码导出的存档文件统一为 Restorer-world.zip。面向玩家的 [功能介绍](功能介绍.md) 同时放在本源码包和两套桌面包的启动程序旁。
 
 Android 应用包名为 `io.litematica.restorer.studio.mobile`，versionCode 为 1301。由于本次构建没有上一版的签名私钥，使用了新签名和独立包名，可保留旧版应用。两者的登录和配对数据互相独立。新签名证书 SHA-256 为 `b8083e45068744c73de7d2905732a2a0a18f19423b3a69c5a4c0bf4c4b6b74f4`。
 
@@ -25,3 +25,7 @@ Android 应用包名为 `io.litematica.restorer.studio.mobile`，versionCode 为
 ## 三端自动构建检查
 
 GitHub Actions 已通过版本预检及 Windows/Linux 双架构构建和包体检查。Android 宿主及登录回归、世界读取检查通过，正式 APK 阶段因未配置发布签名而停止；没有自动公开不完整的 Release。原 APK 的证书 SHA-256 见上文。
+
+## 源码清理
+
+已移除被三端 Universal 构建取代的旧单架构 Windows 打包、PyInstaller 入口和旧 JDK 清单；Android 完整从固定依赖重新构建，不再允许复用旧安装包中的运行时。第三方依赖版本、存档格式和现有配对协议保持不变。

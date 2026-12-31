@@ -6,7 +6,7 @@ Python 单文件版包含应用源码、前端资源、示例和原项目提供�
 
 桌面 Universal 构建目标使用 Temurin 25.0.5.1+2 的 Java 模块，Windows ARM64 用 Zulu 25.38.201。各架构单独链接，分发目录含各模块的 legal 文件。Linux 用 Astral python-build-standalone CPython 3.12.16，Windows 使用 CPython 3.12.10 嵌入包。psutil 7.2.2，cryptography、cffi 和 pycparser 使用各目标架构的预编译 wheel。完整来源、校验值及版本见 scripts/universal.json。源码可从 [Temurin 25](https://github.com/adoptium/temurin25-binaries/releases)、[Azul](https://www.azul.com/downloads/?package=jdk#zulu)、[OpenJDK](https://github.com/openjdk/jdk25u) 和 [CPython](https://github.com/python/cpython) 获取。
 
-Android 源码可按清单下载运行时，也可以选择复用 经校验的兼容版本中的四套 Java 运行时与两类原生入口，复用时校验旧 APK 摘要和运行时清单，重编工作台、DEX、Java Agent 核心并重新签名。游戏专用采集扩展沿用源码包所附版本。保留 Termux 和独立组件的许可证。未打包账户、签名密钥、ViaProxy、MCC 或游戏程序。
+Android 源码按依赖清单下载并构建四套 Java 运行时与原生入口，校验来源和 SHA-256。重编工作台、DEX、Java Agent 核心并签名，不从旧版 APK 提取组件。游戏专用采集扩展来自源码包所附 Agent。保留 Termux 和独立组件的许可证。未打包账户、签名密钥、ViaProxy、MCC 或游戏程序。
 
 ## 可选的进服组件
 

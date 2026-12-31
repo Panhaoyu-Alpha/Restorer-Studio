@@ -3,7 +3,7 @@ from pathlib import Path
 import embedded
 from verify_apk import verify
 import xml.etree.ElementTree as ET
-import os,sys,shutil,subprocess,zipfile,hashlib,json,re,concurrent.futures,secrets
+import os,shutil,subprocess,zipfile,hashlib,json,concurrent.futures,secrets
 A=Path(__file__).resolve().parent
 P=A.parent
 D=Path(os.environ.get("ANDROID_CACHE",A/"cache")).resolve()
@@ -141,26 +141,8 @@ def build():
     static()
     compile_agent()
     python_assets()
-    base_apk = os.environ.get("RESTORER_FIX1_RUNTIME_APK")
-    if base_apk:
-        # Reuse the matching runtime only. Java, Python, DEX and UI are rebuilt.
-        with open(base_apk, "rb") as f:
-            if hashlib.file_digest(f, "sha256").hexdigest() not in {
-                "9c5774afce3a356dea810354c7c10fec3ffdf9bbf9d11e61f9f810c1c9ae6cfd",
-                "10439c37c413402c6e2b77e4a35ab0950e11ae43893409eaa1597cf6403f3024",
-            }:
-                raise ValueError("Expected a supported Restorer Studio runtime APK")
-        with zipfile.ZipFile(base_apk) as z:
-            if json.loads(z.read("assets/jre/runtime.json")) != json.loads((A/"runtime.json").read_text()):
-                raise ValueError("Runtime dependency list changed")
-            for name in z.namelist():
-                if name.startswith("assets/jre/") or re.fullmatch(r"lib/[^/]+/lib(restorerexec|termux)\.so", name):
-                    z.extract(name, B)
-        expected = json.loads((A/"runtime.json").read_text())["ax.jar"][1]
-        if hashlib.sha256((embedded.R/"ax.jar").read_bytes()).hexdigest() != expected:
-            raise ValueError("Incorrect ax.jar")
-    else:
-        embedded.build(B)
+    # Build all runtime components from the pinned dependency manifest.
+    embedded.build(B)
     run(TOOLS/"aapt2","compile","--dir",embedded.V/"terminal-view/src/main/res","-o",B/"term.zip")
     run(TOOLS/"aapt2","compile","--dir",A/"res","-o",B/"res.zip")
     run(TOOLS/"aapt2","link","-I",JAR,"--manifest",A/"AndroidManifest.xml","-A",B/"assets","-0","imy","-0","zip","--java",B/"gen","--extra-packages","com.termux.view","-o",B/"raw.apk",B/"res.zip",B/"term.zip")

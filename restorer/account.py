@@ -2,6 +2,7 @@
 
 import json, math, re, secrets, threading, time, uuid, urllib.request, urllib.parse, urllib.error
 from dataclasses import dataclass, field
+from . import __version__
 
 AUTH = "https://login.microsoftonline.com/consumers/oauth2/v2.0/"
 MC = "https://api.minecraftservices.com/"
@@ -25,7 +26,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def request(url, *, form=None, data=None, token=None):
-    headers = {"Accept": "application/json", "User-Agent": "Restorer/0.1.0"}
+    headers = {"Accept": "application/json", "User-Agent": f"RestorerStudio/{__version__}"}
     body = None
     if form is not None:
         body = urllib.parse.urlencode(form).encode()

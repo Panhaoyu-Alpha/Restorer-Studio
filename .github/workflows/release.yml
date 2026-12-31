@@ -105,7 +105,7 @@ jobs:
           test -s android/runtime.json
           key_dir=$(mktemp -d "$RUNNER_TEMP/restorer-key.XXXXXXXX")
           trap 'rm -rf "$key_dir"' EXIT
-          unset RESTORER_PASSWORD RESTORER_FIX1_RUNTIME_APK
+          unset RESTORER_PASSWORD
           RESTORER_KEY="$key_dir/local.p12" python android/build.py
 
       - name: Build release APK with existing signing key
@@ -127,7 +127,7 @@ jobs:
           trap 'rm -rf "$key_dir"' EXIT
           export RESTORER_KEY="$key_dir/release.p12"
           printf '%s' "$KEY_B64" | base64 --decode > "$RESTORER_KEY"
-          unset KEY_B64 RESTORER_FIX1_RUNTIME_APK
+          unset KEY_B64
           export RESTORER_REQUIRE_EXISTING_KEY=1
           python android/build.py
           actual=$("$ANDROID_CACHE/android-15/apksigner" verify --print-certs "$ANDROID_CACHE/$APK_NAME" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')

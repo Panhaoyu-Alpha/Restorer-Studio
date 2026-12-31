@@ -74,7 +74,7 @@ jobs:
           test -s android/runtime.json
           key_dir=$(mktemp -d "$RUNNER_TEMP/restorer-key.XXXXXXXX")
           trap 'rm -f "$key_dir/local.p12" && rmdir "$key_dir"' EXIT
-          unset RESTORER_PASSWORD RESTORER_FIX1_RUNTIME_APK
+          unset RESTORER_PASSWORD
           RESTORER_KEY="$key_dir/local.p12" python android/build.py
 
       - name: Check the signed APK and run the packaged UI in Chromium

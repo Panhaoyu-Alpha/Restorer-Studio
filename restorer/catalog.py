@@ -8,6 +8,7 @@ import tempfile
 import threading
 from urllib.request import Request, urlopen
 from .build_versions import BUNDLED
+from . import __version__
 
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 METADATA = "https://raw.githubusercontent.com/misode/mcmeta/summary/versions/data.json"
@@ -18,7 +19,7 @@ RELEASES = {k: row[2:] for k, row in BUNDLED.items() if row[1] == "release"}
 
 
 def fetch(url):
-    req = Request(url, headers={"User-Agent": "Restorer/0.1.0", "Cache-Control": "no-cache"})
+    req = Request(url, headers={"User-Agent": f"RestorerStudio/{__version__}", "Cache-Control": "no-cache"})
     with urlopen(req, timeout=8) as resp:
         data = resp.read(LIMIT + 1)
     if len(data) > LIMIT:

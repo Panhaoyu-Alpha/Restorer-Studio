@@ -13,7 +13,6 @@ int wmain(int argc, wchar_t **argv) {
     wchar_t *end = wcsrchr(base, L'\\');
     if (!end) return 2;
     *end = 0;
-#ifdef UNIVERSAL
     // GetNativeSystemInfo can describe the emulated CPU on Windows on ARM.
     typedef BOOL (WINAPI *QueryMachine)(HANDLE, USHORT*, USHORT*);
     QueryMachine query=(QueryMachine)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"IsWow64Process2");
@@ -29,7 +28,6 @@ int wmain(int argc, wchar_t **argv) {
     else if (native==IMAGE_FILE_MACHINE_AMD64)
         wcscat(base,L"\\x64");
     else {fputs("Requires x64 or Arm64 Windows.\n",stderr);return 1;}
-#endif
     swprintf(runtime, 32768, L"%ls\\runtime\\python.exe",base);
     if (!SetCurrentDirectoryW(base)) return 2;
     const wchar_t **args = calloc((size_t)argc+6, sizeof(*args));

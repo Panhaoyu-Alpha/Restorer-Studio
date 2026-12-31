@@ -58,6 +58,6 @@ ViaProxy、正版直连和获授权的离线私服默认勾选「自动确认服
 | Windows | `Restorer-0.1.0-Windows-Universal.zip` |
 | Linux | `Restorer-0.1.0-Linux-Universal.tar.gz` |
 
-桌面版在 Linux 上使用 Python 3.12、Zig 0.13、curl、tar、zip。执行 `python scripts/build_universal.py ../release --pack`。工具按 scripts/universal.json 校验所需文件，默认使用固定版本的主机 JDK，也可传入 `--jdk` 和 `--zig`。在源码目录执行 `python scripts/verify_universal.py ../release/windows ../release/linux`。Android 完整构建见 android/README.md。可选环境变量 RESTORER_FIX1_RUNTIME_APK 仅接受匹配摘要的 Beta 3 fix1 Universal 原包，复用时将 AndroidX 注解依赖按 android/runtime.json 放在 RESTORER_RUNTIME 下的 ax.jar。请使用自己的签名密钥。请勿把凭据、密钥或构建缓存放进源码包。
+桌面版在 Linux 上使用 Python 3.12、Zig 0.13、curl、tar、zip。执行 `python scripts/build_universal.py ../release --pack`。工具按 scripts/universal.json 校验所需文件，默认使用固定版本的主机 JDK，也可传入 `--jdk` 和 `--zig`。在源码目录执行 `python scripts/verify_universal.py ../release/windows ../release/linux`。Android 完整构建见 android/README.md。Android 运行时基于固定的依赖清单完整构建。请使用自己的签名密钥。请勿把凭据、密钥或构建缓存放进源码包。
 
 快照表可用 Java 25 对对应版本的原版类路径运行 java-agent/tests/ProtocolList.java，按 scripts/snapshot_tables.py 文件头要求放置输出，再执行该脚本。普通用户不必生成协议表。

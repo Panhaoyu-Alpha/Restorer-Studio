@@ -79,7 +79,7 @@ def app(root):
 
 def launcher(win,root):
     if win:
-        run(opts.zig,'cc','-target','x86-windows-gnu','-Os','-s','-municode','-DUNIVERSAL',
+        run(opts.zig,'cc','-target','x86-windows-gnu','-Os','-s','-municode',
             ROOT/'scripts/windows_launcher.c','-o',root/'Restorer.exe')
         (root/'start.cmd').write_bytes(('''@echo off
 setlocal
