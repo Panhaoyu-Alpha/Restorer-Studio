@@ -53,7 +53,7 @@ aside{min-width:0}aside .button{width:100%;margin:6px 0}aside small,.tweaks smal
 .data-choice,.manifest-head,.inspect-head{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .data-choice,.manifest{border-radius:12px;background:#edf5e8;padding:14px 16px;margin:16px 0;color:#28513e}
 .data-choice div{margin-right:auto}.data-choice small{display:block;color:#536657}
-.manifest-head span{flex:1;min-width:180px;font-size:13px}
+.manifest-head>span{flex:1;min-width:180px;font-size:13px}
 .manifest-head button,dialog button{background:#1a644d;color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:13px}
 #data-note:not(:empty){margin-top:10px;color:#854129}
 #quick{justify-content:flex-start;gap:12px;margin:0}

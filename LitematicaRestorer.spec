@@ -5,7 +5,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=[('static', 'static'), ('restorer/data/restorer-agent.jar', 'restorer/data')],
+    datas=[('static', 'static'), ('android/assets/mobile.css', 'android/assets'), ('android/assets/navigation.js', 'android/assets'), ('restorer/data/restorer-agent.jar', 'restorer/data')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

@@ -1,15 +1,22 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.litematica.restorer.studio" android:versionCode="1000" android:versionName="1.0.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.litematica.restorer.studio.mobile" android:versionCode="1301" android:versionName="0.1.0">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
+ <uses-permission android:name="moe.shizuku.manager.permission.API_V23"/>
  <queries>
+  <package android:name="moe.shizuku.privileged.api"/>
   <package android:name="com.tungsten.fcl"/>
   <package android:name="com.tungsten.fcl.debug"/>
   <package android:name="com.movtery.zalithlauncher.v2"/>
   <package android:name="com.movtery.zalithlauncher.v2.debug"/>
  </queries>
  <application android:allowBackup="false" android:label="Restorer Studio" android:icon="@drawable/appicon" android:theme="@style/AppTheme" android:usesCleartextTraffic="true" android:extractNativeLibs="true" android:hardwareAccelerated="true">
-  <activity android:name="io.litematica.restorer.TermuxActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
+  <meta-data android:name="moe.shizuku.client.V3_SUPPORT" android:value="true"/>
+  <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="io.litematica.restorer.studio.mobile.shizuku" android:multiprocess="false" android:enabled="true" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+  <service android:name="io.litematica.restorer.LoginSyncService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="true"/>
+  <activity android:name="io.litematica.restorer.TermuxActivity" android:enableOnBackInvokedCallback="true" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
   <activity android:name="io.litematica.restorer.MainActivity" android:exported="true" android:launchMode="singleTask" android:resizeableActivity="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>

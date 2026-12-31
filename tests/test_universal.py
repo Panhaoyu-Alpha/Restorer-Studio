@@ -65,7 +65,8 @@ class Universal(unittest.TestCase):
         self.addCleanup(site.tmp.cleanup)
         calls=[]
         @contextlib.contextmanager
-        def session(host,game,version,name,report):
+        def session(host,game,version,name,report,profile):
+            self.assertEqual(profile, bytearray())
             code='EXAMPLE'+str(len(calls)+1)
             calls.append(code)
             for i in range(500):

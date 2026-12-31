@@ -13,7 +13,7 @@ def verify(root):
     launcher = root / ("Restorer.exe" if windows else "Restorer")
     jvm = java / ("bin/java.exe" if windows else "bin/java")
     files = [launcher, jvm, java/"lib/modules", java/"release"]
-    files += [runtime / "static" / n for n in ("index.html", "appearance.css", "appearance.js", "app.js", "deploy.js",
+    files += [runtime / "static" / n for n in ("index.html", "appearance.css", "appearance.js", "app.js", "deploy.js", "impact.js",
               "studio.js", "design.js", "capture.js", "style.css", "island.json", "island.litematic")]
     if windows:
         files += [runtime/p for p in ("python.exe", "python312.dll", "python312.zip", "app.pyc",

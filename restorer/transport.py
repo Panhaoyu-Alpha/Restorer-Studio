@@ -1,8 +1,10 @@
 """Standard Java Edition session negotiation. JCA on Android, cryptography on PC."""
 
-import base64, hashlib, hmac, secrets, struct, sys
+import base64, hashlib, hmac, secrets, struct
 
-ANDROID = hasattr(sys, "getandroidapilevel") or sys.platform == "android"
+# The Chaquopy host explicitly enables JCA in android/python/mobile.py.
+# Standalone Python on Android (e.g. Termux) has no javax.crypto bridge.
+ANDROID = False
 
 
 def aes(key, iv, inbound):

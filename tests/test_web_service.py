@@ -45,7 +45,7 @@ class WebIntegrationTests(unittest.TestCase):
     def test_01_static_and_token_protection(self):
         status, content = self.request("GET", "/", authorized=False)
         self.assertEqual(status, 200)
-        self.assertIn(b"Litematica Restorer", content)
+        self.assertIn(b"Restorer Studio", content)
         self.assertIn(b"site-remote", content)
         self.assertIn(b"RCON", content)
         self.assertNotIn(b"channel-tab", content)

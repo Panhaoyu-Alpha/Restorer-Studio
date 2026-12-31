@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Restorer Studio</title>
+  <style>
+    :root{color-scheme:light dark;font:16px/1.6 system-ui,sans-serif;background:#f2f5ef;color:#14251c}
+    body{margin:0;min-height:100svh;display:grid;place-items:center}
+    main{padding:24px;max-width:26rem}
+    h1{font-size:24px;font-weight:600;color:#17694e}
+    @media(prefers-color-scheme:dark){:root{background:#151b20;color:#e0eae6}h1{color:#9ad6ba}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Restorer Studio</h1>
+    <p id="notice" role="status">正在连接本机工作台…</p>
+    <noscript>请启用 JavaScript，再从应用重新打开。</noscript>
+  </main>
+  <script>
+  (async () => {
+    const code = location.hash.slice(1);
+    history.replaceState(null, "", "/open");
+    try {
+      if (!/^[a-f0-9]{64}$/.test(code)) throw Error();
+      // Firefox sends Origin: null for a same-origin POST with no-referrer.
+      // The fragment has been removed. Keep the referrer on loopback only.
+      const response = await fetch("/open", { method:"POST", mode:"same-origin", referrerPolicy:"same-origin",
+        credentials:"omit", cache:"no-store", redirect:"error", headers:{"X-Restorer-Launch":code} });
+      if (!response.ok) throw Error();
+      const page = await response.text();
+      document.open();
+      document.write(page);
+      document.close();
+    } catch {
+      document.getElementById("notice").textContent =
+        "此入口只能使用一次。请保持应用运行，返回 Restorer Studio，再点「在浏览器中打开」。";
+    }
+  })();
+  </script>
+</body>
+</html>

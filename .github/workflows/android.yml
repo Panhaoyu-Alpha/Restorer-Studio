@@ -1,0 +1,94 @@
+name: Android · Test APK
+
+'on':
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  universal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    env:
+      NDK_REVISION: '27.3.13750724'
+      APK_NAME: Restorer-0.1.0-Universal.apk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11.14'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            25
+            21
+
+      - name: Prepare Android NDK r27d and build tools
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          for tool in curl unzip dpkg-deb readelf keytool; do command -v "$tool"; done
+          test -x "$JAVA_HOME_21_X64/bin/jlink"
+          test -x "$JAVA_HOME_25_X64/bin/jlink"
+          ndk="$ANDROID_HOME/ndk/$NDK_REVISION"
+          if [[ ! -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_REVISION"
+          fi
+          test -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          {
+            echo "JAVA21_HOME=$JAVA_HOME_21_X64"
+            echo "JAVA25_HOME=$JAVA_HOME_25_X64"
+            echo "ANDROID_NDK_HOME=$ndk"
+            echo "ANDROID_CACHE=$RUNNER_TEMP/android-cache"
+            echo "RESTORER_RUNTIME=$RUNNER_TEMP/android-runtime"
+          } >> "$GITHUB_ENV"
+          python -m pip install -r requirements.txt 'playwright==1.62.0'
+          python -m playwright install --with-deps chromium firefox
+
+      - name: Test the host and sign-in state transitions
+        run: python -m unittest -v tests.test_android_host tests.test_mobile_snapshot tests.test_auth_status tests.test_via tests.test_via_reuse tests.test_player tests.test_impact tests.test_portable tests.test_companions tests.test_release
+
+      - name: Check both launchers against local world fixtures
+        run: |
+          set -euo pipefail
+          javac --release 8 -encoding UTF-8 -d "$RUNNER_TEMP/reader" android/src/WorldReader.java android/src/WorldSnapshot.java android/tests/WorldReaderTest.java
+          java -Xmx64m -cp "$RUNNER_TEMP/reader" io.litematica.restorer.WorldReaderTest
+
+      - name: Build with a fresh test certificate
+        run: |
+          set -euo pipefail
+          test -s android/dependencies.json
+          test -s android/runtime.json
+          key_dir=$(mktemp -d "$RUNNER_TEMP/restorer-key.XXXXXXXX")
+          trap 'rm -f "$key_dir/local.p12" && rmdir "$key_dir"' EXIT
+          unset RESTORER_PASSWORD RESTORER_FIX1_RUNTIME_APK
+          RESTORER_KEY="$key_dir/local.p12" python android/build.py
+
+      - name: Check the signed APK and run the packaged UI in Chromium
+        run: |
+          set -euo pipefail
+          apk="$ANDROID_CACHE/$APK_NAME"
+          python android/check.py "$ANDROID_CACHE" "$apk"
+          python android/tests/check_launch.py "$apk"
+          python android/tests/check_capture.py "$apk"
+          python android/tests/check_browser.py "$apk"
+          python android/tests/check_browser.py "$apk" --firefox
+          unzip -q "$apk" 'assets/studio/static/*' -d "$RUNNER_TEMP/apk-ui"
+          python -m tests.player_ui --static "$RUNNER_TEMP/apk-ui/assets/studio/static"
+          cp "$apk" "$RUNNER_TEMP/Restorer-Studio-0.1.0-debug.apk"
+          sha256sum "$RUNNER_TEMP/Restorer-Studio-0.1.0-debug.apk"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Restorer-Studio-0.1.0-debug
+          path: ${{ runner.temp }}/Restorer-Studio-0.1.0-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

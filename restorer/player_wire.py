@@ -4,6 +4,7 @@ import io, socket, select, struct, time, uuid, zlib
 from .java_remote import exact, number, varint as vi
 from .packet_ids import TABLE, HAS_SESSION
 from .build_versions import BUNDLED
+from .contents import units
 from . import transport
 from .nbt import _Reader
 
@@ -53,7 +54,7 @@ def component(packet):
 
 
 class Client:
-    def __init__(self, sock, version, profile, progress):
+    def __init__(self, sock, version, profile, progress, *, accept_rules=True):
         self.sock = sock
         sock.settimeout(12)
         self.ids = TABLE[version]
@@ -61,6 +62,8 @@ class Client:
         self.has_session = version in HAS_SESSION
         self.profile = profile
         self.progress = progress
+        self.accept_rules = accept_rules is True
+        self.rules_accepted = False
         self.rx = self.tx = self.threshold = self.pending = self.compression = None
         self.key_seen = False
         self.stage = "L"
@@ -170,6 +173,36 @@ class Client:
             self.threshold = self.compression
             self.compression = None
 
+    def confirm_rules(self, b):
+        if (
+            self.stage != "C"
+            or "code_of_conduct" not in self.ids["CC"]
+            or "accept_code_of_conduct" not in self.ids["CS"]
+        ):
+            raise ValueError("服务器规则请求与当前连接阶段或版本不符，已停止")
+        if self.rules_accepted:
+            raise ValueError("服务器重复要求确认规则，已停止")
+        if not self.accept_rules:
+            raise ValueError("服务器要求确认规则，自动确认已关闭，请在游戏内阅读并确认")
+
+        # STRING_UTF8 is a single string limited by Java String.length(), not bytes.
+        start = b.tell()
+        try:
+            raw = b.blob(3 * 32767)
+            if b.tell() - start != len(vi(len(raw))) + len(raw) or b.read(1):
+                raise ValueError
+            text = raw.decode("utf-8")
+            if units(text) > 32767 or not text.strip() or "\0" in text:
+                raise ValueError
+        except (ConnectionError, ValueError):
+            raise ValueError("服务器规则格式无效，未自动确认") from None
+
+        # Check cancellation before accepting. Never echo or execute server text.
+        self.progress(self.done, self.total, "正在确认服务器规则")
+        self.send("accept_code_of_conduct")
+        self.rules_accepted = True
+        self.message = "已自动确认服务器规则，继续同步配置"
+
     def handle(self, k, b):
         if k in ("disconnect", "login_disconnect"):
             key, msg = component(b)
@@ -237,14 +270,15 @@ class Client:
             self.send("resource_pack", uid + vi(1))
             if required:
                 raise ValueError("服务器要求资源包，当前无界面模式无法加载")
+        elif k == "code_of_conduct":
+            self.confirm_rules(b)
         elif k in (
             "transfer",
-            "code_of_conduct",
             "show_dialog",
             "start_configuration",
             "respawn",
         ):
-            raise ValueError("服务器要求转服、确认规则或切换世界，已停止 · " + k)
+            raise ValueError("服务器要求转服、打开交互窗口或切换世界，已停止 · " + k)
         elif k == "finish_configuration":
             self.send("finish_configuration")
             self.stage = "P"

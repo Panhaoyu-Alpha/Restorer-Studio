@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="restorer-token" content="__APP_TOKEN__">
-  <title>Litematica Restorer</title>
+  <title>Restorer Studio</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234656d9'/%3E%3Cpath d='M16 5 26 10.5v11L16 27 6 21.5v-11Zm0 11v11M6 10.5l10 5.5 10-5.5' fill='none' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E">
   <meta name="theme-color" content="#f2f5ef">
   <script type="application/json" id="appearance-data">__APPEARANCE__</script>
@@ -16,7 +16,7 @@
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3 28 9.5v13L16 29 4 22.5v-13Z"/><path d="m4 9.5 12 7 12-7M16 16.5V29"/></svg></div>
-      <div><h1>Litematica Restorer</h1><p>STUDIO 1.0.0   /   JAVA EDITION</p></div>
+      <div><h1>Restorer Studio</h1><p>JAVA EDITION   /   DESKTOP</p></div>
     </div>
     <div class="appearance-tools">
       <div class="local-badge"><span class="pulse"></span>本机工作台</div>
@@ -301,7 +301,7 @@
     </section>
 
 <section class="card" id="site">
-  <div class="section-heading"><div><span class="eyebrow">DIRECT BUILD　/　1.0.0</span><h2>免启动建造</h2></div><span class="format-tag">无需启动游戏或安装模组</span></div>
+  <div class="section-heading"><div><span class="eyebrow">DIRECT BUILD</span><h2>免启动建造</h2></div><span class="format-tag">无需启动游戏或安装模组</span></div>
   <div id="site-source" class="build-source">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-5 9 5v10l-9 5-9-5zm0 0 9 5 9-5m-9 5v10M7 5l9 5"/></svg>
     <div><strong id="site-source-name">尚未导入投影</strong><span id="site-source-note">选择建筑文件，再核对目标位置</span></div>
@@ -329,7 +329,8 @@
       </section>
       <div id="site-zip">
         <label class="site-file"><strong id="site-file-label">＋ 选择世界 ZIP</strong><small>包含 level.dat · 最大 1 GiB · 原件不变</small><input type="file" id="site-file" accept=".zip,application/zip"></label>
-        <small>请先退出世界，压缩完整存档目录。只写入已经生成、与目标版本一致的区块。</small>
+        <small>请先退出世界，压缩完整存档目录。核对预览时将检查落点区块，原件不会改动。</small>
+        <label class="inline-check"><input id="site-protect" type="checkbox">本次只填空气，保留已有方块</label>
       </div>
       <div hidden id="site-hosts">
         <label>Java 版服务器地址<input autocomplete="off" id="site-host" placeholder="主机名或 IP，不含端口"></label>
@@ -341,6 +342,15 @@
             <label>Java 版角色名<input id="site-role" maxlength="16" autocomplete="off" placeholder="游戏内名称，非邮箱"></label>
             <label id="site-link-row">连接方式<select id="site-link"><option value="auto">后台启动 MCC EA13</option><option value="manual">旧脚本配对 · 519</option></select></label>
             <small id="site-setup"></small>
+            <div id="site-probe-panel" hidden>
+              <div id="site-via-session" hidden>
+                <div><strong id="site-via-name"></strong><small id="site-via-time"></small></div>
+                <button id="site-via-logout" type="button" class="text-button">退出登录</button>
+              </div>
+              <button id="site-probe" type="button" class="button secondary">只测试 ViaProxy 登录</button>
+              <small id="site-probe-help">可以直接建造，登录成功后自动保存在本机。也可先测试登录，不进服。</small>
+              <small id="site-probe-note" role="status"></small>
+            </div>
             <small>请仅在可信的个人设备上使用。核对目标并确认后才会启动连接。请在微软官方页面授权，勿分享验证码或配对文件。</small>
           </div>
           <div id="site-ms" hidden>
@@ -366,6 +376,10 @@
           </div>
           <label>建造方式<select id="site-method"><option value="commands">玩家指令 · 需相应权限</option><option value="hand">快捷栏放置 · 使用已有材料</option></select></label>
           <small id="site-policy"></small>
+          <div id="site-rules-row">
+            <label class="inline-check"><input id="site-accept-rules" type="checkbox" checked>自动确认服务器规则</label>
+            <small>进服时自动接受服务器发来的原版行为准则。请先了解并同意目标服务器的规则。</small>
+          </div>
         </div>
         <div id="site-admin">
         <label>RCON 密码<input type="password" id="site-password" placeholder="仅确认后发送" autocomplete="off"></label>
@@ -386,6 +400,22 @@
       </div>
       <div id="site-risk" hidden role="status"></div>
       <div id="site-report" aria-live="polite">导入投影后，选择存档或服务器并核对预览。</div>
+      <section id="site-impact" hidden aria-labelledby="impact-title">
+        <header><h3 id="impact-title">存档落点检查</h3><b id="impact-total"></b></header>
+        <div id="impact-legend"></div>
+        <div id="impact-warning" role="status" hidden></div>
+        <button type="button" id="impact-protect" class="button secondary">改为只填空气并重新检查</button>
+        <div id="impact-plot">
+          <canvas id="impact-map" width="1" height="1" tabindex="0" aria-label="落点影响俯视图，可点击或按方向键查看 X 和 Z"></canvas>
+          <output id="impact-point"></output>
+        </div>
+        <small id="impact-scale"></small>
+        <details id="impact-details" hidden>
+          <summary id="impact-label">查看落点示例</summary>
+          <ul id="impact-examples"></ul>
+        </details>
+        <small>状态相同的格子仍会写入。方块实体单独统计，不计入总和。只填空气也会按设置生成实体。</small>
+      </section>
       <label class="check-row" id="site-ack"><input type="checkbox" id="site-check" disabled>我已核对目标与范围，信任投影中的 NBT 和指令，并已备份世界。</label>
       <div class="tools" id="site-actions">
         <button class="button secondary" id="site-preview">核对预览</button>
@@ -393,8 +423,15 @@
         <button class="button danger" id="site-cancel" hidden>取消任务</button>
       </div>
       <div id="site-task" hidden><strong id="site-task-title"></strong><span id="site-task-count"></span></div>
-      <progress id="site-meter" hidden></progress>
+      <ol id="site-phases" aria-label="ViaProxy 连接进度" hidden>
+        <li>准备</li><li>微软验证</li><li>核对角色</li><li>进服</li>
+      </ol>
+      <progress id="site-meter" aria-label="建造进度" hidden></progress>
       <div id="site-log" role="status"></div>
+      <div id="site-recovery" hidden>
+        <button class="button secondary" id="site-recheck" type="button">重新核对预览</button>
+        <small id="site-retry-note">核对后仍需手动确认，任务不会自动重试。</small>
+      </div>
       <div id="site-device-panel" hidden>
         <div class="site-center"><b>微软设备验证</b><span id="site-expiry"></span></div>
         <div class="code-row"><strong id="site-device"></strong><button type="button" class="text-button" id="site-copy-device">复制代码</button></div>
@@ -402,6 +439,10 @@
         <label class="inline-check"><input id="site-auto-now" type="checkbox">自动复制新设备码</label>
         <small id="site-device-hint" role="status"></small>
         <small id="site-destination"></small>
+        <div id="site-handoff">
+          <span>微软页面显示成功后，请回到这里等待角色核对。重复取码会中断本次登录。</span>
+          <button type="button" class="text-button" id="site-refresh">刷新授权状态</button>
+        </div>
         <small>仅在微软页面授权，核对应用名。设备码仅限本人使用，请勿转发。</small>
       </div>
       <div id="site-pair-panel" hidden>
@@ -435,8 +476,8 @@
 
     <section class="limits"><h2>还原范围与注意事项</h2><div><p><strong>保留</strong>方块 ID 与常见方向状态，支持多区域、负坐标、旋转、镜像和连续方块 fill 合并。</p><p><strong>不还原</strong>投影未保存的数据、计划刻与生物群系；模组方块要求目标游戏安装相同模组。</p><p><strong>建议</strong>先创造模式备份世界小范围测试。大型建筑应分区域执行；游戏版本低于投影版本时，部分方块会失败。</p></div></section>
   </main>
-  <footer>Litematica Restorer · 本地工具 · JVM 进程内 Agent 指令执行 · 不读写游戏内存字节</footer>
+  <footer>Restorer Studio · 本地工具 · JVM 进程内 Agent 指令执行 · 不读写游戏内存字节</footer>
   <div id="toast" class="toast hidden" role="status"></div>
   <script src="/static/app.js"></script>
-<script src="/static/studio.js"></script><script src="/static/capture.js"></script><script src="/static/deploy.js"></script><script src="/static/design.js"></script></body>
+<script src="/static/studio.js"></script><script src="/static/capture.js"></script><script src="/static/impact.js"></script><script src="/static/deploy.js"></script><script src="/static/design.js"></script></body>
 </html>

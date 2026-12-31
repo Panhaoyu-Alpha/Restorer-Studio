@@ -1,14 +1,14 @@
 """Loopback Java Edition fixtures. No public server, token, or live account needed."""
 
 import contextlib, io, json, socketserver, threading, struct, time, unittest, uuid, zlib
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from restorer.account import Account, exchange
 from restorer.deploy import Site
 from restorer.java_remote import exact, number
 from restorer.nbt import Compound, payload_bytes
 from restorer.packet_ids import TABLE
-from restorer.player_wire import vi, array, string, Buffer
-from restorer.player import packpos
+from restorer.player_wire import vi, array, string, Buffer, Client
+from restorer.player import packpos, destination
 from restorer.service import AppState
 from restorer.schematic import BlockState
 from restorer.build_versions import BUNDLED
@@ -23,7 +23,7 @@ def single():
 
 
 @contextlib.contextmanager
-def player_server(version="26.4.1", hand=False, fail=None):
+def player_server(version="26.4.1", hand=False, fail=None, rules=False):
     events = []
     errors = []
     packets = TABLE[version]
@@ -97,6 +97,12 @@ def player_server(version="26.4.1", hand=False, fail=None):
                 expect("L", "login_acknowledged")
                 expect("C", "client_information")
                 expect("C", "custom_payload")
+                if rules:
+                    send("C", "code_of_conduct", string("请遵守服务器规则\n尊重他人。"))
+                    if fail == "decline":
+                        assert self.request.recv(1) == b""
+                        return
+                    assert expect("C", "accept_code_of_conduct").read() == b""
                 send("C", "select_known_packs", b"\0")
                 assert expect("C", "select_known_packs").n() == 0
                 send("C", "finish_configuration")
@@ -166,14 +172,84 @@ def player_server(version="26.4.1", hand=False, fail=None):
                 raise errors[0]
 
 
+class RulePacketTests(unittest.TestCase):
+    def client(self, version="26.4.1"):
+        client = Client(Mock(), version, None, Mock())
+        client.stage = "C"
+        return client
+
+    def test_per_version_single_empty_response(self):
+        for version in VERSIONS:
+            with self.subTest(version=version):
+                client = self.client(version)
+                packet = vi(TABLE[version]["CC"]["code_of_conduct"])
+                rule = string("规则\n/never_execute")
+                client.sock.recv = io.BytesIO(array(packet + rule)).read
+                client.handle(*client.receive())
+                self.assertTrue(client.rules_accepted)
+                self.assertIn("已自动确认服务器规则", client.message)
+                self.assertNotIn("/never_execute", client.message)
+                with self.assertRaisesRegex(ValueError, "重复"):
+                    client.handle("code_of_conduct", Buffer(rule))
+                client.sock.sendall.assert_called_once_with(b"\x01\x09")
+
+    def test_valid_unicode_limit(self):
+        for text in ("汉" * 32767, "🧱" * 16383 + "格"):
+            client = self.client()
+            client.handle("code_of_conduct", Buffer(string(text)))
+            client.sock.sendall.assert_called_once_with(b"\x01\x09")
+
+    def test_malformed_rules(self):
+        for data in (
+            b"", b"\x04abc", b"\x81\x00x", b"\x80" * 5, array(b"\xff"),
+            string("禁止") + b"\0", string(""), string(" \r\n"), string("a\0b"),
+            string("汉" * 32768), string("🧱" * 16384), string("a" * 32768),
+        ):
+            with self.subTest(length=len(data), prefix=data[:6]):
+                client = self.client()
+                with self.assertRaisesRegex(ValueError, "格式无效"):
+                    client.handle("code_of_conduct", Buffer(data))
+                self.assertFalse(client.rules_accepted)
+                client.sock.sendall.assert_not_called()
+
+    def test_no_dialog_transfer_or_late_acceptance(self):
+        for stage, kind in (
+            ("L", "code_of_conduct"), ("P", "code_of_conduct"),
+            ("C", "show_dialog"), ("C", "transfer"), ("P", "transfer"),
+            ("P", "respawn"), ("P", "start_configuration"),
+        ):
+            with self.subTest(stage=stage, kind=kind):
+                client = self.client()
+                client.stage = stage
+                with self.assertRaises(ValueError):
+                    client.handle(kind, Buffer(string("规则")))
+                client.sock.sendall.assert_not_called()
+
+    def test_cancel_before_acceptance(self):
+        client = self.client()
+        client.progress.side_effect = RuntimeError("已取消")
+        with self.assertRaisesRegex(RuntimeError, "已取消"):
+            client.handle("code_of_conduct", Buffer(string("规则")))
+        self.assertFalse(client.rules_accepted)
+        client.sock.sendall.assert_not_called()
+
+    def test_via_preview_flag(self):
+        req = dict(host="localhost", game=25565, identity="via", name="Builder", method="commands")
+        self.assertIs(destination(req, None)["accept_rules"], True)
+        self.assertIs(destination(dict(req, accept_rules=False), None)["accept_rules"], False)
+        for invalid in ("false", None, 1):
+            with self.assertRaisesRegex(ValueError, "自动确认"):
+                destination(dict(req, accept_rules=invalid), None)
+
+
 class PlayerTests(unittest.TestCase):
-    def run_game(self, v, hand=False, fail=None):
+    def run_game(self, v, hand=False, fail=None, rules=False):
         app = AppState()
         app.load_bytes(single(), "test.litematic")
         app.make_plan({})
         site = Site(app)
         self.addCleanup(site.tmp.cleanup)
-        with player_server(v, hand, fail) as (port, events):
+        with player_server(v, hand, fail, rules) as (port, events):
             req = dict(
                 op="preview",
                 plan=app.plan_id,
@@ -189,6 +265,8 @@ class PlayerTests(unittest.TestCase):
                 authorized=True,
                 method="hand" if hand else "commands",
             )
+            if fail == "decline":
+                req["accept_rules"] = False
             r = site.request(req)
             self.assertFalse(events)
             site.request(dict(op="start", key=r["key"], confirm=True))
@@ -199,6 +277,10 @@ class PlayerTests(unittest.TestCase):
                 time.sleep(0.01)
             self.assertEqual(res["state"], "error" if fail else "done", res)
             self.assertEqual(events[0], "Builder")
+            if not fail:
+                self.assertEqual("已自动确认服务器规则" in res["message"], rules)
+            if fail == "decline":
+                self.assertIn("自动确认已关闭", res["message"])
             if fail:
                 self.assertFalse(any(msg.startswith("setblock") for msg in events))
             elif hand:
@@ -227,6 +309,15 @@ class PlayerTests(unittest.TestCase):
             for fail in ("auth", "permission", "dimension"):
                 with self.subTest(version=v, fail=fail):
                     self.run_game(v, fail=fail)
+
+    def test_rules_login(self):
+        for v in ("26.1", "26.4.1"):
+            with self.subTest(version=v):
+                self.run_game(v, rules=True)
+                self.run_game(v, hand=True, rules=True)
+        for fail in ("decline", "dimension", "permission"):
+            with self.subTest(fail=fail):
+                self.run_game("26.4.1", rules=True, fail=fail)
 
     def test_account(self):
         a = Account()

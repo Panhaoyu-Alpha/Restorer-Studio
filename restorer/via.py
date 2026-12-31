@@ -2,6 +2,7 @@
 
 import contextlib, hmac, re, secrets, socket, threading, time
 from . import player, via_helper
+from .via_helper import LoginError, PROMPT_SECONDS
 
 
 @contextlib.contextmanager
@@ -21,7 +22,7 @@ def phone_session(site, params, report):
         while True:
             report("请在本机 Termux 运行下方配对文件 · 10 分钟内有效")
             if time.monotonic() > deadline:
-                raise ValueError("配对已过期")
+                raise LoginError("pair_expired")
             try:
                 conn, _ = listener.accept()
             except socket.timeout:
@@ -37,10 +38,16 @@ def phone_session(site, params, report):
                 conn.settimeout(35)
                 while True:
                     line = stream.readline(100).decode("ascii", "replace").rstrip("\n")
-                    if line.startswith("READY "):
+                    if re.fullmatch(r"READY [0-9]{4,5} [A-Za-z0-9_]{3,16}", line):
                         break
+                    if line == "PROFILE":
+                        report("等待 ViaProxy 确认 Java 版角色", phase="via_profile")
+                        conn.sendall(b"OK\n")
+                        continue
+                    if line.startswith("ERROR ") and line[6:] in via_helper.ERRORS:
+                        raise LoginError(line[6:])
                     if not re.fullmatch(r"WAIT (?:[A-Z0-9-]{6,16}(?: (?:link|live|device))?)?", line):
-                        raise ValueError("ViaProxy 连接中断，请查看 Termux 提示")
+                        raise LoginError("pair")
                     report(
                         (
                             "请在微软官方页面确认 ViaProxy 登录"
@@ -52,8 +59,8 @@ def phone_session(site, params, report):
                     conn.sendall(b"OK\n")
                 _, port, name = line.split()
                 if name.lower() != params[-1].lower() or not 1024 <= int(port) <= 65535:
-                    raise ValueError("角色或本机端口不符")
-                report("正在通过 ViaProxy 连接")
+                    raise LoginError("pair")
+                report("已核对 Java 版角色", phase="via_profile")
                 stop = threading.Event()
 
                 def ping():
@@ -82,32 +89,75 @@ def phone_session(site, params, report):
 class Renew(Exception):
     """Abandon this pending login before connecting a player."""
 
-def build(site, target, version, dim, plan):
-    def report(msg, code="", route="link"):
+def build(site, target, version, dim, plan, profile=None, verified=None):
+    def report(msg, code="", route="link", phase=None):
         with site.lock:
             site.progress(0, 1, msg)
             if site.renew:
-                site.renew=False
+                site.renew = False
                 raise Renew()
-            if code and code!=site.status.get("device"):
-                site.issued=time.monotonic()
-            site.status.update(device=code,route=route,renewable=bool(code))
+            if code:
+                if code != site.status.get("device"):
+                    site.issued = time.monotonic()
+                site.status.update(phase="via_code", device=code, route=route, renewable=True)
+            else:
+                site.status["phase"] = phase or "via_start"
+                for key in ("device", "route", "renewable"):
+                    site.status.pop(key, None)
 
-    args = (target["host"], target["game"], version, target["name"])
+    probe = target.get("probe") is True
+    reused = bool(profile)
     while True:
+        # An abandoned attempt can already have produced a valid profile
+        # before a pending renewal reaches the worker. Never restore that one.
+        if profile and not reused:
+            profile[:] = bytes(len(profile))
+            profile.clear()
         try:
-            session = (
-                phone_session(site, args, report)
-                if site.mobile and not via_helper.mobile_root
-                else via_helper.session(*args, report)
-            )
-            with session as (port, actual):
-                report("角色已核对，正在通过 ViaProxy 连接")
+            report("正在准备 ViaProxy")
+            with contextlib.ExitStack() as stack:
+                if probe:
+                    # ViaProxy requires a backend address. Reserve a local port
+                    # without listening so even an incidental probe cannot reach
+                    # a game server. Keep it reserved until ViaProxy exits.
+                    unused = stack.enter_context(socket.socket())
+                    unused.bind(("127.0.0.1", 0))
+                    host, game = unused.getsockname()
+                else:
+                    host, game = target["host"], target["game"]
+                args = (host, game, version, target["name"])
+                if site.mobile and not via_helper.mobile_root:
+                    session = phone_session(site, args, report)
+                elif profile is not None:
+                    session = via_helper.session(*args, report, profile)
+                else:
+                    session = via_helper.session(*args, report)
+                port, actual = stack.enter_context(session)
+                if actual.lower() != target["name"].lower():
+                    raise LoginError("identity")
+                if probe:
+                    report("角色已核对，正在关闭测试代理", phase="via_profile")
+                    if profile:
+                        return f"已核对 Java 版角色 {actual}，未连接游戏服务器。"
+                    return f"已核对 Java 版角色 {actual}。未连接游戏服务器，未保留登录凭据。"
+                with site.lock:
+                    report("角色已核对，正在准备连接", phase="via_profile")
+                    if profile is not None and verified:
+                        verified(actual)
+                    report("已复用登录，正在通过 ViaProxy 连接" if reused else
+                           "角色已核对，正在通过 ViaProxy 连接", phase="via_connect")
                 local = dict(target, host="127.0.0.1", game=port, name=actual)
                 return player.run(local, version, dim, plan, None, site.progress)
         except Renew:
-            site.progress(0,1,"正在重新申请设备代码，请关闭旧验证页")
+            site.progress(0, 1, "正在重新申请设备码，请关闭旧验证页")
+        except Exception:
+            # An old process can fail between a valid renewal and the next
+            # progress callback. Renewal is accepted only before via_connect.
+            with site.lock:
+                if not site.renew or site.status.get("phase") == "via_connect":
+                    raise
+                site.renew = False
         finally:
             with site.lock:
-                for k in ("device", "script", "via","route","renewable"):
-                    site.status.pop(k, None)
+                for key in ("device", "script", "via", "route", "renewable"):
+                    site.status.pop(key, None)

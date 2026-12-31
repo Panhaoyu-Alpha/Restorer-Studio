@@ -186,7 +186,7 @@ def archive(job, lo, hi, tiles, entities):
         z.writestr("records.json", json.dumps(doc, ensure_ascii=True, indent=2))
         z.writestr(
             "README.txt",
-            "Restorer 1.0.0 · RCON 只读记录。records.nbt 为保留标签类型的复合 NBT，records.json 用于查看。\n"
+            "Restorer Studio · RCON 只读记录。records.nbt 为保留标签类型的复合 NBT，records.json 用于查看。\n"
             "不含普通方块和朝向，不能当作结构文件、存档或投影导入。\n查询的实体类型："
             + (", ".join(job["types"]) or "未选择实体")
             + "\n",

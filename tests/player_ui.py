@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from playwright.sync_api import sync_playwright
 from restorer.web import make_server
+from tests.workflow_ui import check_workflow
 
 
 def check_page(browser, url, width, offline, android):
@@ -204,6 +205,7 @@ if __name__ == "__main__":
         try:
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"))
+                check_workflow(browser, f"http://127.0.0.1:{server.server_port}/", android)
                 for width in (320, 360, 412, 1100):
                     check_page(browser, f"http://127.0.0.1:{server.server_port}/", width, width == 360, android)
                 check_editor(browser, f"http://127.0.0.1:{server.server_port}/", android)

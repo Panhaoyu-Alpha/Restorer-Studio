@@ -128,7 +128,7 @@ class BuildPlan:
             f"# {name}",
             f"# Blocks: {self.block_count}; commands: {len(self.commands)}",
             f"# Bounds: {self.world_min} -> {self.world_max}",
-            "# 由 Litematica Restorer 生成；函数内指令不带斜杠",
+            "# 由 Restorer Studio 生成；函数内指令不带斜杠",
         ]
         return (
             "\n".join(header + [cmd.removeprefix("/") for cmd in self.commands]) + "\n"

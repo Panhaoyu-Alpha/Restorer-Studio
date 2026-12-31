@@ -5,6 +5,8 @@ from pathlib import Path
 from dataclasses import replace
 from . import java_remote, player, mcc, via
 from .account import Account
+from .via_store import VerifiedLogin
+from .impact import compare_save
 from .catalog import Catalog
 from .contents import tile_at, entity_at, inventory_unknown, CONTAINERS
 from .world_copy import inspect_world, build_copy, MIB, DIMS, VERSIONS, layout
@@ -116,7 +118,7 @@ def validate(plan, offline):
 
 
 class Site:
-    def __init__(self, app, mobile=False):
+    def __init__(self, app, mobile=False, *, login_path=None):
         self.mobile = mobile
         self.catalog = Catalog()
         self.worker = None
@@ -127,6 +129,7 @@ class Site:
         self.tmp = tempfile.TemporaryDirectory(prefix="restorer-")
         self.path = Path(self.tmp.name)
         self.lock = threading.RLock()
+        self.via_login = VerifiedLogin(login_path)
         self.stop = threading.Event()
         self.meta = self.pending = self.ticket = None
         self.status = dict(state="idle", message="")
@@ -135,6 +138,8 @@ class Site:
 
     def idle(self):
         if self.status["state"] == "running":
+            if self.status.get("probe"):
+                raise ValueError("ViaProxy 登录测试正在进行，请结束测试后再操作")
             raise ValueError("已有建造任务正在进行")
 
     def upload(self, stream, length):
@@ -202,7 +207,12 @@ class Site:
             target = java_remote.endpoint(r)
             title = f"{target['host']} · 游戏 {target['game']} / RCON {target['port']}"
         out = shifted(plan, r.get("center"), r.get("turn"), dim)
+        if mode == "world" and r.get("protect") is True:
+            out.config = replace(out.config, replace_mode="keep")
         validate(out, not target)
+        impact = None
+        if mode == "world":
+            impact = compare_save(self.archive, self.meta, dim, out, dv)
         if mode == "player":
             out.commands = player.prepare(out, target, version)
             if target.get("mcc"):
@@ -224,11 +234,15 @@ class Site:
         cells.extend(
             [*e["Pos"], e.get("id", "entity"), "entity"] for e in out.entities[:1000]
         )
+        with self.app._lock:
+            if self.app.plan_id != r["plan"]:
+                raise ValueError("检查期间计划已变化，请重新核对")
         key = uuid.uuid4().hex
         self.pending = (key, r["plan"], target, version, dim, out)
         return dict(
             key=key,
             title=title,
+            impact=impact,
             lo=out.world_min,
             hi=out.world_max,
             cells=cells,
@@ -250,22 +264,40 @@ class Site:
             source=source_version,
         )
 
+    def _download_job(self):
+        # A login test has its own cancellation ID and cannot claim the ZIP
+        # created by an earlier world build. Retain its original owner.
+        if self.status.get("download_job"):
+            return self.status["download_job"]
+        return self.status.get("job") if self.status.get("download") else None
+
     def request(self, r):
         op = r.get("op")
         with self.lock:
             if op == "status":
-                status=self.status.copy()
+                status = self.status.copy()
+                status["via_session"] = self.via_login.info()
+                status["via_unavailable"] = self.via_login.unavailable
+                status["via_reusable"] = not self.mobile or bool(via.via_helper.mobile_root)
                 if status.get("renewable"):
-                    status["remaining"]=max(0,int(self.issued+600-time.monotonic()))
-                    if not status["remaining"]:status.pop("device",None)
+                    left = self.issued + via.PROMPT_SECONDS - time.monotonic()
+                    if left > 0:
+                        status["remaining"] = math.ceil(left)
+                    else:
+                        for key in ("device", "route", "renewable"):
+                            status.pop(key, None)
+                        status.update(phase="via_profile", message="正在等待 ViaProxy 确认 Java 版角色")
                 return status
             if op == "renew":
                 if (self.status.get("state")!="running" or self.stop.is_set()
                         or self.status.get("job")!=r.get("job") or not self.status.get("renewable")
+                        or time.monotonic() >= self.issued + via.PROMPT_SECONDS
                         or not self.status.get("device") or r.get("device")!=self.status["device"]):
                     raise ValueError("本次登录已结束或设备码已更新，请检查任务进度")
                 self.renew=True
-                self.status.update(device="",renewable=False,message="正在重新取码，请关闭旧验证页")
+                self.status.update(phase="via_start", message="正在重新取码，请关闭旧验证页")
+                for key in ("device", "route", "renewable"):
+                    self.status.pop(key, None)
                 return self.status.copy()
             if op == "cancel":
                 if not r.get("job") or r["job"] != self.status.get("job"):
@@ -273,14 +305,35 @@ class Site:
                 if self.status.get("state") != "running":
                     return self.status.copy()
                 self.stop.set()
-                self.status.update(device="",renewable=False,message="正在取消…")
+                self.status.update(message="正在取消…")
+                for key in ("device", "route", "renewable", "script"):
+                    self.status.pop(key, None)
                 return self.status.copy()
             self.idle()
+            if op == "logout_via":
+                self.via_login.clear()
+                if self.pending and self.pending[2] and self.pending[2].get("via"):
+                    self.pending = None
+                if self.status.get("probe"):
+                    self.status.update(message="已退出 ViaProxy 登录。", phase="via_logout")
+                return dict(via_session=None)
             if op == "ticket":
-                if self.status.get("download") and self.status["job"] == r.get("job"):
+                if r.get("job") and self._download_job() == r["job"]:
                     self.ticket = (uuid.uuid4().hex, time.monotonic() + 60, r["job"])
                     return dict(ticket=self.ticket[0])
                 raise ValueError("没有可保存的存档副本")
+            if op == "test_via":
+                if set(r) != {"op", "version", "name"}:
+                    raise ValueError("登录测试只需要 Java 版角色名和正式版版本号")
+                name, version = r["name"], r["version"]
+                if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_]{3,16}", name.strip()):
+                    raise ValueError("请填写本人 3～16 位的 Java 版角色名")
+                if not isinstance(version, str) or version not in VERSIONS:
+                    raise ValueError("ViaProxy 登录测试仅支持已适配的正式版")
+                self.catalog.resolve(version)
+                target = dict(via=True, probe=True, name=name.strip())
+                self.via_login.clear()
+                return self._start_job(uuid.uuid4().hex, target, version, None, None, None)
             if op == "preview":
                 self.pending = None
                 return self.preview(r)
@@ -310,22 +363,31 @@ class Site:
                 )
             ):
                 raise ValueError("需要有效的 RCON 密码")
-            self.pending = None
-            self.renew=False
-            self.stop.clear()
-            self.status = dict(
-                state="running",
-                job=key,
-                message="正在准备建造",
-                done=0,
-                total=1,
-                download=False,
-            )
-            self.worker = threading.Thread(
-                target=self.work, args=(target, version, dim, plan, pwd), daemon=True
-            )
-            self.worker.start()
-            return self.status.copy()
+            return self._start_job(key, target, version, dim, plan, pwd)
+
+    def _start_job(self, key, target, version, dim, plan, pwd):
+        """Caller holds the site lock. Every job consumes pending reviews."""
+        previous = self._download_job()
+        self.pending = None
+        self.renew = False
+        self.stop.clear()
+        self.status = dict(
+            state="running",
+            job=key,
+            message="正在准备建造",
+            done=0,
+            total=1,
+            download=False,
+        )
+        if target and target.get("probe"):
+            self.status.update(probe=True, phase="via_start", message="正在准备 ViaProxy 登录测试")
+            if previous:
+                self.status["download_job"] = previous
+        self.worker = threading.Thread(
+            target=self.work, args=(target, version, dim, plan, pwd), daemon=True
+        )
+        self.worker.start()
+        return self.status.copy()
 
     def progress(self, i, n, message):
         if self.stop.is_set():
@@ -334,9 +396,42 @@ class Site:
             self.status.update(message=message, done=i, total=n)
 
     def work(self, target, version, dim, plan, pwd):
+        profile = login_stamp = None
+        reused = False
         try:
             if target and target.get("via"):
-                msg = via.build(self, target, version, dim, plan)
+                if not self.mobile or via.via_helper.mobile_root:
+                    with self.lock:
+                        if not target.get("probe"):
+                            profile = self.via_login.copy_for(target["name"])
+                        login_stamp = self.via_login.stamp
+                        reused = bool(profile)
+                        if reused:
+                            self.status["reused"] = True
+                        else:
+                            profile = bytearray()
+
+                def verified(actual):
+                    # Called with the Site lock held, after role verification and
+                    # before any player connection. Never replace a newer login
+                    # from another window or restore a login after its logout.
+                    nonlocal login_stamp
+                    self.via_login.info()
+                    if self.via_login.stamp != login_stamp:
+                        raise via.LoginError("changed")
+                    if profile and not reused:
+                        self.via_login.remember(actual, profile)
+                        login_stamp = self.via_login.stamp
+
+                try:
+                    msg = via.build(self, target, version, dim, plan, profile, verified)
+                finally:
+                    if profile and not target.get("probe"):
+                        with self.lock:
+                            if (self.via_login.info() and self.status.get("phase") == "via_connect"
+                                    and self.via_login.stamp == login_stamp and profile != self.via_login.raw
+                                    and self.via_login.name.lower() == target["name"].lower()):
+                                self.via_login.remember(target["name"], profile)
             elif target and target.get("mcc"):
                 msg = mcc.build(self, target, version, dim, plan)
             elif target and target.get("player"):
@@ -353,14 +448,49 @@ class Site:
                 self.progress(1, 1, "完成写入")
                 dst.replace(self.output)
             with self.lock:
+                if self.status.get("probe"):
+                    if self.stop.is_set():
+                        raise RuntimeError("已取消登录测试")
+                    if profile:
+                        self.via_login.remember(target["name"], profile)
+                    self.status["phase"] = "via_verified"
                 self.status.update(
                     state="done",
                     done=self.status["total"],
                     message=msg,
-                    download=not target,
+                    download=not target or bool(self.status.get("download_job")),
                 )
         except Exception as e:
             msg = str(e) or "发生错误"
+            if profile and not target.get("probe"):
+                if reused and isinstance(e, via.LoginError) and e.kind in ("identity", "restore"):
+                    with self.lock:
+                        if (self.via_login.info() and self.via_login.stamp == login_stamp
+                                and self.via_login.name.lower() == target["name"].lower()):
+                            try:
+                                self.via_login.clear()
+                            except ValueError:
+                                self.via_login.release()
+                elif ("Failed to fill player data" in msg
+                      or "Failed to authenticate with Mojang servers" in msg):
+                    # A disconnect string is not proof of revocation. Upstream
+                    # services can also throttle an otherwise valid login.
+                    msg = "ViaProxy 未能完成进服验证，请检查网络。若持续失败，请重新测试登录"
+            if target and target.get("via") and self.status.get("phase") != "via_connect":
+                # The connection gate in via.build hasn't been crossed. A new
+                # preview is required, never replay an old build confirmation.
+                with self.lock:
+                    self.status["download"] = bool(self.status.get("download_job"))
+                    if self.stop.is_set():
+                        self.status.update(state="cancelled", phase="via_cancelled",
+                                           message="已取消登录，未发送建造操作。")
+                    else:
+                        code = e.kind if isinstance(e, via.LoginError) else "component"
+                        msg = str(via.LoginError(code))
+                        self.status.update(state="error", phase="via_error",
+                                           error_code="via_" + code, retryable=True,
+                                           message=msg + "。未发送建造操作。")
+                return
             if target:
                 msg = (
                     msg.replace(pwd, "***") if pwd else msg
@@ -372,10 +502,14 @@ class Site:
                 self.status.update(
                     state="cancelled" if self.stop.is_set() else "error", message=msg
                 )
+        finally:
+            if profile is not None:
+                profile[:] = bytes(len(profile))
+                profile.clear()
 
     def download(self, job):
         with self.lock:
-            if not self.status.get("download") or job != self.status.get("job"):
+            if not job or job != self._download_job():
                 raise ValueError("没有可下载的存档副本")
             return self.output.open("rb"), self.output.stat().st_size
 

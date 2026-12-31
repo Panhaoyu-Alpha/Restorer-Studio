@@ -192,7 +192,9 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.s.request(self.req)
         self.req.update(version="26.4.1", center=[0, 64, 0])
-        self.assertEqual(self.runjob(self.s.request(self.req))["state"], "error")
+        with self.assertRaisesRegex(ValueError, "找不到|尚未生成"):
+            self.s.request(self.req)
+        self.assertIsNone(self.s.pending)
         self.assertFalse(self.s.output.exists())
 
     def test_releases(self):

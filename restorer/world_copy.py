@@ -68,10 +68,10 @@ def entity_copy(tag):
     return out
 
 
-def change_states(states, updates, keep):
+def decode_states(states):
+    """Read and validate a section without changing the underlying NBT."""
     palette = states["palette"]
     keys = [BlockState.from_nbt(t) for t in palette]
-    ids = {s: i for i, s in enumerate(keys)}
     if not 1 <= len(keys) <= 4096:
         raise ValueError("无效的区段调色板")
     bits = max(4, (len(keys) - 1).bit_length())
@@ -87,10 +87,21 @@ def change_states(states, updates, keep):
         ]
         if max(cells) >= len(keys):
             raise ValueError("区段方块索引损坏")
+    return keys, cells
+
+
+def section_index(pos):
+    x, y, z = pos
+    return (y % 16) * 256 + (z % 16) * 16 + x % 16
+
+
+def change_states(states, updates, keep):
+    palette = states["palette"]
+    keys, cells = decode_states(states)
+    ids = {s: i for i, s in enumerate(keys)}
     changed = set()
     for pos, state in updates:
-        x, y, z = pos
-        i = (y % 16) * 256 + (z % 16) * 16 + x % 16
+        i = section_index(pos)
         if keep and not keys[cells[i]].is_air:
             continue
         if state not in ids:
@@ -122,16 +133,21 @@ def change_states(states, updates, keep):
     return changed
 
 
-def edit_chunk(chunk, updates, plan):
-    sections = {s["Y"]: s for s in chunk["sections"]}
+def section_updates(sections, updates, plan):
     by_y = defaultdict(list)
     for p in updates:
         by_y[p[1] // 16].append((p, plan.blocks[p]))
-    changed = set()
     for y, pairs in by_y.items():
         states = sections.get(y, {}).get("block_states")
         if not states:
             raise ValueError(f"目标缺少 Y={y} 区段，请检查高度或换用完整存档")
+        yield states, pairs
+
+
+def edit_chunk(chunk, updates, plan):
+    sections = {s["Y"]: s for s in chunk["sections"]}
+    changed = set()
+    for states, pairs in section_updates(sections, updates, plan):
         changed.update(change_states(states, pairs, plan.config.replace_mode == "keep"))
     if not changed:
         return 0
@@ -196,55 +212,76 @@ def layout(plan):
     return blocks, entities
 
 
+def region_targets(src, meta, dim, plan):
+    names = set(src.namelist())
+    base = meta["prefix"] + "dimensions/minecraft/" + dim + "/"
+    if not any(n.startswith(base + "region/") for n in names):
+        base = meta["prefix"] + DIMS[dim]
+    targets = defaultdict(dict)
+    for typ, group in zip(("region", "entities"), layout(plan)):
+        for (x, z), items in group.items():
+            targets[base + typ + f"/r.{x//32}.{z//32}.mca"][x, z] = items
+    return targets
+
+
+def stage_region(src, name, file, ent):
+    """Use a single scratch region. Never extract a whole save or use ZIP paths."""
+    if name in src.NameToInfo:
+        with src.open(name) as a, file.open("wb") as b:
+            shutil.copyfileobj(a, b, 256 * 1024)
+    elif ent:
+        file.write_bytes(bytes(8192))
+    else:
+        raise ValueError(f"找不到 {name}，请先生成目标区块")
+
+
+def checked_chunk(file, coord, ent, version):
+    try:
+        chunk = read_region(file.parent, *coord, optional=ent)
+    except FileNotFoundError:
+        raise ValueError("目标含外置 .mcc 区块，暂不支持写入")
+    if chunk is None:
+        chunk = C(
+            dict(
+                Position=list(coord),
+                DataVersion=version,
+                Entities=L([], 10),
+            ),
+            Position=11,
+            DataVersion=3,
+            Entities=9,
+        )
+    if chunk.get("DataVersion", 0) != version:
+        raise ValueError(
+            f"区块 {coord} 与世界版本不一致，请先用同版本加载并保存该区域"
+        )
+    if ent:
+        if tuple(chunk["Position"]) != coord:
+            raise ValueError("实体区块位置不一致")
+    else:
+        if (chunk["xPos"], chunk["zPos"]) != coord or chunk.get(
+            "Status", ""
+        ).split(":")[-1] != "full":
+            raise ValueError(f"区块 {coord} 未生成完毕或坐标不符")
+    return chunk
+
+
 def build_copy(archive, out, meta, dim, plan, progress, catalog=None):
     version = (catalog or Catalog()).resolve(meta["version"])[0]
     count = 0
     with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as src:
-        names = set(src.namelist())
-        base = meta["prefix"] + "dimensions/minecraft/" + dim + "/"
-        if not any(n.startswith(base + "region/") for n in names):
-            base = meta["prefix"] + DIMS[dim]
-        targets = defaultdict(dict)
-        for typ, group in zip(("region", "entities"), layout(plan)):
-            for (x, z), items in group.items():
-                targets[base + typ + f"/r.{x//32}.{z//32}.mca"][x, z] = items
+        targets = region_targets(src, meta, dim, plan)
         total = sum(map(len, targets.values()))
         step = 0
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as dst:
             for name, updates in targets.items():
                 ent = name.split("/")[-2] == "entities"
                 file = Path(tmp) / name.split("/")[-1]
-                if name in names:
-                    with src.open(name) as a, file.open("wb") as b:
-                        shutil.copyfileobj(a, b, 256 * 1024)
-                elif ent:
-                    file.write_bytes(bytes(8192))
-                else:
-                    raise ValueError(f"找不到 {name}，请先生成目标区块")
+                stage_region(src, name, file, ent)
                 for coord, items in updates.items():
                     progress(step, total, "检查并写入副本 · 区块 " + str(coord))
-                    try:
-                        chunk = read_region(file.parent, *coord, optional=ent)
-                    except FileNotFoundError:
-                        raise ValueError("目标含外置 .mcc 区块，暂不支持写入")
-                    if chunk is None:
-                        chunk = C(
-                            dict(
-                                Position=list(coord),
-                                DataVersion=version,
-                                Entities=L([], 10),
-                            ),
-                            Position=11,
-                            DataVersion=3,
-                            Entities=9,
-                        )
-                    if chunk.get("DataVersion", 0) != version:
-                        raise ValueError(
-                            f"区块 {coord} 与世界版本不一致，请先用同版本加载并保存该区域"
-                        )
+                    chunk = checked_chunk(file, coord, ent, version)
                     if ent:
-                        if tuple(chunk["Position"]) != coord:
-                            raise ValueError("实体区块位置不一致")
                         set_tag(
                             chunk,
                             "Entities",
@@ -256,10 +293,6 @@ def build_copy(archive, out, meta, dim, plan, progress, catalog=None):
                             9,
                         )
                     else:
-                        if (chunk["xPos"], chunk["zPos"]) != coord or chunk.get(
-                            "Status", ""
-                        ).split(":")[-1] != "full":
-                            raise ValueError(f"区块 {coord} 未生成完毕或坐标不符")
                         count += edit_chunk(chunk, items, plan)
                     if items:
                         append_chunk(file, coord, chunk)

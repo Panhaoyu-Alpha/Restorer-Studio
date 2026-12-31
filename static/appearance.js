@@ -66,6 +66,7 @@
     }
   }
   apply();
+  window.addEventListener("systemthemechange",apply);
   system.addEventListener?system.addEventListener("change",apply):system.addListener(apply);
   document.addEventListener("DOMContentLoaded",()=>{
     const panel=get("appearance"), hex=get("tone-hex"), slider=get("tone-hue"),note=get("prefs-note");

@@ -54,6 +54,11 @@ def destination(req, account):
         raise ValueError("请选择登录方式")
     if req.get("method") not in ("hand", "commands"):
         raise ValueError("请选择玩家建造方式")
+    if not target.get("mcc"):
+        accept_rules = req.get("accept_rules", True)
+        if not isinstance(accept_rules, bool):
+            raise ValueError("请选择是否自动确认服务器规则")
+        target["accept_rules"] = accept_rules
     target.update(player=True, method=req["method"])
     return target
 
@@ -397,8 +402,9 @@ def run(target, version, dim, plan, account, progress):
     progress(0, 1, "以角色 " + profile.name + " 连接服务器")
     with socket.create_connection((target["host"], target["game"]), timeout=10) as s:
         s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        c = Client(s, version, profile, progress)
+        c = Client(s, version, profile, progress, accept_rules=target.get("accept_rules", True))
         if target["method"] == "hand":
             c.scene = Scene(plan, dim, version)
         c.login(target["host"], target["game"], dim)
-        return c.scene.build(c, plan) if c.scene else commands(c, plan)
+        result = c.scene.build(c, plan) if c.scene else commands(c, plan)
+        return result + " · 已自动确认服务器规则" if c.rules_accepted else result

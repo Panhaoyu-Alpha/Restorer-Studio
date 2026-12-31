@@ -68,8 +68,11 @@ async function api(path, options = {}) {
   }
   const response = await fetch(path, { ...options, headers });
   const data = await response.json();
-  if (!response.ok)
-    throw new Error(data.error || `请求失败 (${response.status})`);
+  if (!response.ok) {
+    const error = new Error(data.error || `请求失败 (${response.status})`);
+    error.httpStatus = response.status;
+    throw error;
+  }
   return data;
 }
 function toast(message, error = false) {
@@ -231,7 +234,7 @@ async function makePlan(quiet = false) {
   plan = result;
   planId = result.plan_id;
   showPlan(quiet);
-  toast("预演完成，请核对世界边界");
+  if(quiet!==true)toast("预演完成，请核对世界边界");
 }
 function showPlan(quiet = false, keepView = false) {
   serverPlanId=planId;
@@ -791,7 +794,7 @@ window.addEventListener("DOMContentLoaded", async()=>{
   finally {loadingDocument=false}
 });
 
-if(!window.StudioPhone){
+if(!document.body.classList.contains("android")&&!window.StudioPhone){
   const navLinks=Array.from(document.querySelectorAll(".steps a"));
   let activeLink=null,queued=false;
   function highlight(){

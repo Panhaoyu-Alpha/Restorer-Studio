@@ -1,18 +1,57 @@
-<section class="card" id="phone">
- <div class="phone-head"><div><span class="eyebrow">ANDROID　/　LOCAL</span><h2>启动器与游戏进程</h2></div><button class="button secondary" onclick="phoneRefresh()">刷新检测</button></div>
- <div class="phone-head"><small id="runtime-label">内置 Java</small><button class="button secondary" id="termux-open">打开 Termux 终端</button></div>
- <div id="devices"><small>正在检测 FCL 和 ZL2…</small></div>
- <div id="usage-note"></div>
- <details class="tweaks" id="pairing">
- <summary>连接游戏 JVM · 无需安装模组</summary>
- <p>只有完成配对的游戏进程才能用于实时采集和还原。离线编辑无需配对。确认启动器允许预加载 Java Agent，使用 Java 25 和原版 26.1+。</p>
- <label>选择启动器<select id="pair-type"><option value="0">FCL</option><option value="1">Zalith Launcher 2</option></select></label>
- <p>① 导出配对文件到启动器可读取的目录。文件含本机配对密钥，勿分享或上传。不要放入 mods。</p>
- <button class="button primary" id="pair-export">导出 FCL 配对 JAR</button>
- <p>② 填写启动器可读取的实际绝对路径。文件选择器返回的 content:// 地址不能作 JVM 路径。请使用没有空格的路径。</p>
- <input id="pair-path" autocomplete="off" placeholder="/实际路径/Restorer-FCL.jar" aria-label="配对 JAR 实际路径">
- <div class="tools"><code id="pair-example"></code><button id="pair-copy">复制 JVM 参数</button></div>
- <p>③ 将参数加入对应游戏实例的 JVM 参数，完全重启游戏。进入世界后返回这里刷新检测，再到「世界采集」选择 PID。建议使用分屏或小窗。</p>
- <p>若启动器禁用 Agent、裁剪了 java.instrument 或无法读取该文件，请移除参数。卸载本工具、删除或移动 JAR 前也请先移除启动参数。</p>
- </details>
+<section class="card" id="phone" aria-labelledby="phone-title">
+  <div class="phone-head">
+    <h2 id="phone-title">从启动器采集</h2>
+    <button class="text-button" id="phone-refresh" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>刷新
+    </button>
+  </div>
+  <small>选择正在玩的启动器。已配对的游戏可以直接连接。</small>
+  <div id="phone-flow">
+    <div id="launcher-tabs" role="group" aria-label="选择启动器">
+      <button type="button" data-launcher="0" aria-pressed="true">FCL</button>
+      <button type="button" data-launcher="1" aria-pressed="false">ZL2</button>
+    </div>
+  <div id="devices" role="group" aria-label="启动器"><small>正在检测 FCL 和 ZL2…</small></div>
+    <section class="launch-route" id="direct-worlds">
+      <strong>单人世界</strong>
+      <small>直接读取已保存的区块。游戏中刚修改的内容，请先保存。原存档保持不变。</small>
+      <div id="read-methods" class="tools">
+        <button class="button secondary" type="button" id="read-shizuku">Shizuku</button>
+        <button class="button secondary" type="button" id="read-root">Root</button>
+      </div>
+      <div id="world-table" hidden>
+        <label for="launcher-world">选择世界与维度</label>
+        <select id="launcher-world"></select>
+        <button class="button primary" id="world-use" type="button">使用此世界</button>
+      </div>
+      <button type="button" class="text-button" id="choose-save">无权限 · 选择存档目录</button>
+      <small id="world-note" role="status"></small>
+    </section>
+    <details class="tweaks launch-route" id="pairing">
+      <summary>实时采集与多人游戏</summary>
+      <small>首次配对需设置一次启动参数。支持原版 26.1+ 和 Java 25。</small>
+      <button class="button primary" id="pair-export" type="button">保存并复制 FCL 参数</button>
+      <small>选择启动器可读的目录，保留文件名。文件包含本机配对密钥，请勿分享或放进 mods。</small>
+      <p id="pair-step" role="status"></p>
+      <details id="pair-manual">
+        <summary>查看或手动填写路径</summary>
+        <label>启动器内 JAR 的实际绝对路径
+          <input id="pair-path" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="/实际路径/Restorer-FCL.jar">
+        </label>
+        <small>请使用无空格的绝对路径，不能填写 content:// 链接。</small>
+        <code id="pair-example"></code>
+        <button type="button" class="button secondary" id="pair-copy">复制 JVM 参数</button>
+      </details>
+      <div class="tools"><button class="button secondary" type="button" id="pair-open">打开启动器</button>
+        <button class="button primary" type="button" id="pair-connect">连接游戏</button></div>
+      <small>若启动器不支持 Java Agent，或要删除文件、卸载应用，请先移除该参数。</small>
+    </details>
+  </div>
+  <details id="phone-extra"><summary>终端与进程信息</summary>
+    <div id="usage-note"></div>
+    <div class="phone-head phone-runtime">
+      <small id="runtime-label">内置 Java</small>
+      <button class="button secondary" id="termux-open" type="button">打开终端</button>
+    </div>
+  </details>
 </section>

@@ -19,5 +19,9 @@
   "libchaquopy_java-17.0.0-3.11-armeabi-v7a.so": "9db186e3153b53e2d003510acc2cf4e4e272856aded56a16fcaa5437778293c2",
   "libchaquopy_java-17.0.0-3.11-x86.so": "95a5e84e137fe0bb5fcd4a9a1ae0b6926a0e93cfdd07af5315f308c67bfb4ecd",
   "libchaquopy_java-17.0.0-3.11-x86_64.so": "8e80b2ab71dd080e080cb1217a06e9a397f75eb2029f8981b748cfe1b477edd5",
-  "bootstrap-17.0.0-3.11.imy": "6f36c6371e9f91e6f2bc9390a1bf18479ffcf16d0c23ee8a8e0714d6f1b766e2"
+  "bootstrap-17.0.0-3.11.imy": "6f36c6371e9f91e6f2bc9390a1bf18479ffcf16d0c23ee8a8e0714d6f1b766e2",
+  "shizuku-aidl.aar": "33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963",
+  "shizuku-api.aar": "4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b",
+  "shizuku-provider.aar": "b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3",
+  "shizuku-shared.aar": "4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635"
 }

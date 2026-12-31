@@ -5,7 +5,7 @@ D=Path(sys.argv[1]).resolve()
 ROOT=Path(__file__).resolve().parents[1]
 from urllib.request import Request, urlopen
 from verify_apk import verify, APP
-apk=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else D/'Restorer-1.0.0-Universal.apk'
+apk=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else D/'Restorer-0.1.0-Universal.apk'
 verify(apk)
 with tempfile.TemporaryDirectory() as t:
     work=Path(t)

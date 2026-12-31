@@ -72,6 +72,25 @@ class CompanionTest(unittest.TestCase):
             self.assertNotIn("script", status)
             self.assertEqual(events[-1], "setblock 0 64 0 minecraft:stone replace")
 
+    def test_mobile_handoff_error_keeps_category(self):
+        args = ast.literal_eval(self.begin().rsplit("phone(*", 1)[1].strip()[:-1])
+
+        @contextlib.contextmanager
+        def fixture(host, game, version, name, report):
+            report("waiting", "EXAMPLE1")
+            report("handoff", phase="via_profile")
+            handoff = self.wait(lambda status: status.get("phase") == "via_profile")
+            self.assertNotIn("device", handoff)
+            raise via_helper.LoginError("profile")
+            yield
+
+        with patch.object(via_helper, "session", fixture), self.assertRaises(SystemExit):
+            via_helper.phone(*args)
+        end = self.wait(lambda status: status["state"] != "running")
+        self.assertEqual(end["error_code"], "via_profile")
+        self.assertNotIn("script", end)
+        self.assertNotIn("EXAMPLE1", str(end))
+
     def test_mcc_target_guard(self):
         self.params.update(identity="mcc")
         with self.assertRaisesRegex(ValueError, "26.2"):
@@ -109,5 +128,5 @@ class CompanionTest(unittest.TestCase):
         via_helper.watch(proc, events)
         self.assertEqual(events, dict(name="Builder", code="EXAMPLE1", started=True))
         self.assertEqual(
-            proc.stdin.getvalue(), b"account add microsoft\naccount select 0\n"
+            proc.stdin.getvalue(), b"account add microsoft\n"
         )

@@ -4,6 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile
 import hashlib
 import json
+import re
 import sys
 
 AGENT = "assets/studio/restorer-agent.jar"
@@ -21,11 +22,29 @@ def require(z, *names):
 
 def verify(path, staging=None):
     with ZipFile(path) as z:
-        require(z, AGENT, APP, "classes.dex", "AndroidManifest.xml",
+        require(z, AGENT, APP, "classes.dex", "AndroidManifest.xml", "assets/Shizuku-LICENSE.txt",
                 "assets/chaquopy/build.json", "assets/chaquopy/bootstrap.imy",
                 *("assets/studio/static/" + n for n in
-                  ("index.html", "appearance.css", "appearance.js", "app.js", "studio.js", "deploy.js", "design.js",
+                  ("index.html", "android-recovery.html", "appearance.css", "appearance.js", "app.js", "studio.js", "deploy.js", "impact.js", "design.js",
                    "capture.js", "style.css", "via_helper.py", "island.json", "island.litematic")))
+        for name, marker in (("capture.js", b'md-nav'), ("capture.js", b'launcherReply'), ("capture.js", b'pairSaved'), ("style.css", b'--md-window'),
+                             ("deploy.js", b'test_via'), ("deploy.js", b'logout_via'),
+                             ("index.html", b'id="site-accept-rules"'), ("index.html", b'id="site-impact"')):
+            if marker not in z.read("assets/studio/static/" + name):
+                raise ValueError("Missing mobile UI in " + name)
+        dex = z.read("classes.dex")
+        for cls in ("LoginVault", "WorldService", "WorldReader", "WorldSnapshot",
+                    "LauncherAccess", "LauncherDocuments", "TermuxActivity"):
+            if f"Lio/litematica/restorer/{cls};".encode() not in dex:
+                raise ValueError("Missing Android component " + cls)
+        if b"Lrikka/shizuku/ShizukuProvider;" not in dex or b"Lrikka/shizuku/Shizuku;" not in dex:
+            raise ValueError("Missing Shizuku dependencies")
+        if any(n.endswith(("/saves.json", "/via.login")) for n in z.namelist()):
+            raise ValueError("Unexpected ViaProxy login")
+        page = z.read("assets/studio/static/index.html").decode("utf-8")
+        if ("<title>Restorer Studio</title>" not in page or "<h1>Restorer Studio</h1>" not in page
+                or re.search(r"(?:STUDIO|DIRECT BUILD)\s*(?:/\s*)?v?\d+\.\d+", page, re.I)):
+            raise ValueError("Unexpected Android title or visible application version")
         if z.getinfo(AGENT).file_size > 5_000_000:
             raise ValueError("Agent exceeds Android extraction limit")
         with ZipFile(BytesIO(z.read(AGENT))) as jar:
@@ -40,7 +59,8 @@ def verify(path, staging=None):
             raise ValueError("Unexpected private workbench data in APK")
         with ZipFile(BytesIO(z.read(APP))) as app:
             require(app, "mobile.py", "restorer/web.py", "restorer/capture.py",
-                    "restorer/deploy.py", "restorer/design.py")
+                    "restorer/deploy.py", "restorer/design.py", "restorer/impact.py",
+                    "restorer/via_helper.py", "restorer/via.py", "restorer/via_store.py")
             if app.testzip():
                 raise ValueError("Corrupt app.imy")
         for name, sha in json.loads(z.read("assets/chaquopy/build.json"))["assets"].items():

@@ -320,7 +320,7 @@ class Capture:
                 raise ValueError("采集已过期或尚未完成")
             return self.data
 
-    def start(self, req, app=None):
+    def start(self, req, app=None, *, transient=False):
         lo, hi = bounds(req)
         parts = chunks(lo, hi)
         source = req.get("source")
@@ -376,11 +376,11 @@ class Capture:
             )
             self.stop.clear()
         threading.Thread(
-            target=self.run, args=(token, mode, world, lo, hi, parts), daemon=True
+            target=self.run, args=(token, mode, world, lo, hi, parts, transient), daemon=True
         ).start()
         return self.status()
 
-    def run(self, token, mode, world, lo, hi, parts):
+    def run(self, token, mode, world, lo, hi, parts, transient=False):
         directory = None
         try:
             if mode == "rcon":
@@ -515,6 +515,8 @@ class Capture:
                 message=str(exc) or "采集失败",
             )
         finally:
+            if mode == "disk" and transient:
+                shutil.rmtree(world, ignore_errors=True)
             if directory and directory.is_dir():
                 if phone:
                     phone("END", world["pid"], directory)

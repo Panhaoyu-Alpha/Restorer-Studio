@@ -75,6 +75,7 @@ public final class Embedded {
     }
     public static Embedded spawn(String[] args,String cwd)throws IOException{
         if(root==null)throw new IOException("内置运行时不可用，检查存储空间并重启");
+        args=args.clone();
         args[0]=launcher.toString();
         ProcessBuilder b=new ProcessBuilder(args).directory(new File(cwd)).redirectErrorStream(true);
         b.environment().putAll(environment(new File(cwd)));
@@ -88,13 +89,20 @@ public final class Embedded {
         reader=new BufferedReader(new InputStreamReader(p.getInputStream(),java.nio.charset.StandardCharsets.UTF_8));
     }
     public String read()throws IOException{return reader.readLine();}
-    public void write(String text)throws IOException{
+    public synchronized void write(String text)throws IOException{
         process.getOutputStream().write(text.getBytes("UTF-8"));
         process.getOutputStream().flush();
     }
     public boolean alive(){return process.isAlive();}
+    public int exitValue(){return process.exitValue();}
     public void stop(){process.destroy();}
     public void kill(){process.destroyForcibly();}
-    public boolean waitFor(int seconds)throws InterruptedException{return process.waitFor(seconds,TimeUnit.SECONDS);}
-    public void close()throws IOException{process.getOutputStream().close();reader.close();}
+    public boolean waitForMillis(long ms)throws InterruptedException{
+        if(ms<0){process.waitFor();return true;}
+        return process.waitFor(ms,TimeUnit.MILLISECONDS);
+    }
+    public void close()throws IOException{
+        try{process.getOutputStream().close();}
+        finally{reader.close();}
+    }
 }

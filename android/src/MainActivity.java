@@ -25,9 +25,15 @@ public final class MainActivity extends Activity {
     FrameLayout root;
     File home,pending;
     Launchers devices;
+    LauncherAccess access;
+    int pendingPair=-1;
     String origin, localToken, worldJob;
-    boolean ready;
-    volatile boolean agentReady;
+    boolean ready, resumed, nightMode, recoverWhenResumed;
+    long lastRecovery;
+    // The local server and runtime outlive the Activity. Don't extract files
+    // over a live server, or race Python.start during fast configuration changes.
+    private static String[] endpoint;
+    private static volatile boolean agentReady;
     ValueCallback<Uri[]> picker;
     final Phone phone=new Phone();
 
@@ -47,31 +53,158 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         home=new File(getFilesDir(),"studio");
         devices=new Launchers(this);
+        access=new LauncherAccess(this);
         root=new FrameLayout(this);
+        nightMode=phone.night();
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,x)->{
-            v.setPadding(x.getSystemWindowInsetLeft(),x.getSystemWindowInsetTop(),x.getSystemWindowInsetRight(),x.getSystemWindowInsetBottom());return x;});
+            // systemBars includes the title bar of a freeform or desktop window.
+            // Take the union (not the sum) and let WebView use that viewport once.
+            android.graphics.Insets safe=x.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+            return WindowInsets.CONSUMED;
+        });
         notice=new TextView(this); notice.setGravity(Gravity.CENTER);
         notice.setTextSize(18);notice.setTextColor(Color.rgb(23,105,78));
-        if(darkAtStart()){
-            phone.bars(true,"#151B20");
+        final boolean dark=darkAtStart();
+        if(dark){
+            root.setBackgroundColor(Color.rgb(21,27,32));
             notice.setTextColor(Color.rgb(224,234,230));
         }
         notice.setPadding(32,32,32,32);
-        notice.setText(getApplicationInfo().loadLabel(getPackageManager())+"  1.0.0\n\n正在启动本地工作台…");
-        root.addView(notice);setContentView(root);
+        root.addView(notice);
+        setContentView(root);
+        // runOnUiThread executes inline during onCreate. Wait for the attached
+        // content view before accessing insets, including on the first dark frame.
+        phone.bars(dark,dark?"#151B20":"#F2F5EF");
+        startStudio();
+    }
+    private void startStudio(){
+        if(isDestroyed()||isFinishing())return;
+        notice.setText(getApplicationInfo().loadLabel(getPackageManager())+"\n\n正在启动本地工作台…");
         worker.execute(()->{
             try{
-                File dir=new File(home,"static");dir.mkdirs();
-                for(String name:getAssets().list("studio/static"))copy(getAssets().open("studio/static/"+name),new FileOutputStream(new File(dir,name)),20000000L);
-                // Pair exports are optional. A failed extraction must not hide the workbench.
-                try{installAgent();agentReady=true;}
-                catch(IOException ex){android.util.Log.w("Restorer","Pairing JAR unavailable",ex);}
-                try{Embedded.setup(getApplicationContext());}catch(Exception ignored){Embedded.root=null;}
-                if(!Python.isStarted())Python.start(new AndroidPlatform(getApplicationContext()));
-                String[] boot=Python.getInstance().getModule("mobile").callAttr("start",home.getAbsolutePath()).toString().split("[|]");
-                runOnUiThread(()->{if(!isDestroyed())show(boot[0],boot[1]);});
-            } catch(Throwable e){runOnUiThread(()->notice.setText("工作台启动失败\n"+e));}
+                String[] boot=bootStudio();
+                runOnUiThread(()->show(boot[0],boot[1]));
+            }catch(Throwable failure){
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing())return;
+                    String kind=failure.getClass().getSimpleName();
+                    android.util.Log.e("Restorer","Local service startup failed: "+kind);
+                    retryPanel("本机服务未能启动（"+kind+"）。请检查可用存储空间后重试。","重新启动",this::startStudio);
+                });
+            }
         });
+    }
+    private int dp(int value){
+        return Math.round(value*getResources().getDisplayMetrics().density);
+    }
+    private Button recoveryAction(String text,boolean primary){
+        Button button=new Button(this);
+        boolean dark=darkAtStart();
+        int ink=dark?0xff9ad6ba:0xff17694e;
+        int paper=dark?0xff123b2e:Color.WHITE;
+        button.setAllCaps(false);
+        button.setTextSize(16);
+        button.setMinHeight(dp(48));
+        button.setPadding(dp(22),dp(10),dp(22),dp(10));
+        button.setText(text);
+        android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
+        shape.setCornerRadius(dp(26));
+        shape.setColor(primary?ink:Color.TRANSPARENT);
+        if(!primary)shape.setStroke(dp(1),ink);
+        button.setTextColor(primary?paper:ink);
+        button.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(dark?0x36ffffff:0x26000000),shape,null));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMargins(0,dp(12),0,0);
+        button.setLayoutParams(params);
+        return button;
+    }
+    private void retryPanel(String message,String action,Runnable retry){
+        if(notice.getParent() instanceof ViewGroup)((ViewGroup)notice.getParent()).removeView(notice);
+        root.removeAllViews();
+        ScrollView viewport=new ScrollView(this);
+        viewport.setFillViewport(true);
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER);
+        panel.setPadding(dp(12),dp(20),dp(12),dp(24));
+        notice.setText(message);
+        // FrameLayout previously assigned MATCH_PARENT height to this TextView.
+        // Reusing those params here would move every action below the screen.
+        panel.addView(notice,new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        Button button=recoveryAction(action,true);
+        button.setOnClickListener(v->{
+            if(!resumed||isDestroyed()||isFinishing())return;
+            button.setEnabled(false);
+            panel.removeView(notice);
+            root.removeAllViews();
+            notice.setText("正在连接本机工作台…");
+            root.addView(notice,new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
+            retry.run();
+        });
+        panel.addView(button);
+        if(origin!=null){
+            Button browser=recoveryAction("在浏览器中打开",false);
+            browser.setOnClickListener(v->new AlertDialog.Builder(this)
+                .setTitle("使用本机浏览器")
+                .setMessage("仅在信任的浏览器中继续。浏览器可操作当前工作台，应用需保持运行。启动器配对和终端仍需在应用内使用。")
+                .setNegativeButton("取消",null)
+                .setPositiveButton("继续",(dialog,which)->openBrowser(browser)).show());
+            panel.addView(browser);
+        }
+        viewport.addView(panel,new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(viewport);
+    }
+    private void openBrowser(Button button){
+        if(!resumed||isDestroyed()||isFinishing()||origin==null)return;
+        button.setEnabled(false);
+        worker.execute(()->{
+            try{
+                String ticket=Python.getInstance().getModule("mobile").callAttr("browser_ticket").toString();
+                if(!ticket.matches("[0-9a-f]{64}"))throw new IOException();
+                runOnUiThread(()->{
+                    button.setEnabled(true);
+                    if(!resumed||isDestroyed()||isFinishing()||!button.isAttachedToWindow())return;
+                    try{
+                        Intent browser=new Intent(Intent.ACTION_VIEW,Uri.parse(origin+"open#"+ticket))
+                                .addCategory(Intent.CATEGORY_BROWSABLE);
+                        startActivity(browser);
+                    }catch(RuntimeException blocked){
+                        message("未能打开浏览器，请检查系统默认浏览器设置");
+                    }
+                });
+            }catch(Exception | LinkageError failure){
+                runOnUiThread(()->{
+                    button.setEnabled(true);
+                    if(!isDestroyed()&&!isFinishing())message("本机工作台暂时不可用，请重新连接");
+                });
+            }
+        });
+    }
+    private String[] bootStudio() throws IOException {
+        synchronized(MainActivity.class){
+            if(endpoint!=null)return endpoint;
+            File dir=new File(home,"static");dir.mkdirs();
+            for(String name:getAssets().list("studio/static"))
+                copy(getAssets().open("studio/static/"+name),new FileOutputStream(new File(dir,name)),20000000L);
+            // Pair exports are optional. A failed extraction must not hide the workbench.
+            try{installAgent();agentReady=true;}
+            catch(IOException ex){android.util.Log.w("Restorer","Pairing JAR unavailable",ex);}
+            try{Embedded.setup(getApplicationContext());}catch(Exception ignored){Embedded.root=null;}
+            if(!Python.isStarted())Python.start(new AndroidPlatform(getApplicationContext()));
+            String[] boot=Python.getInstance().getModule("mobile")
+                    .callAttr("start",home.getAbsolutePath()).toString().split("[|]");
+            if(boot.length!=2 || !boot[0].matches("http://127[.]0[.]0[.]1:[0-9]{1,5}/")
+                    || !boot[1].matches("[0-9a-f]{64}"))throw new IOException("无法连接本机服务");
+            endpoint=boot;
+            return endpoint;
+        }
     }
     void installAgent()throws IOException{
         File tmp=File.createTempFile("agent-", ".tmp",home);
@@ -97,7 +230,20 @@ public final class MainActivity extends Activity {
         }
     }
     void show(String url,String token){
-        origin=url;localToken=token;
+        if(isDestroyed()||isFinishing())return;
+        origin=url;localToken=token;ready=false;recoverWhenResumed=false;
+        try{
+            createWorkbenchView(url,token);
+        }catch(RuntimeException | LinkageError failure){
+            // Construction and navigation run on the main thread and cannot be
+            // caught by the worker. Keep the backend alive for a manual retry.
+            String kind=failure.getClass().getSimpleName();
+            android.util.Log.e("Restorer","WebView startup failed: "+kind);
+            releaseView();
+            retryPanel("系统 WebView 未能启动（"+kind+"）。请检查 Android 系统 WebView 是否已启用并更新。","重试打开",this::reconnect);
+        }
+    }
+    private void createWorkbenchView(String url,String token){
         web=new WebView(this);
         if(darkAtStart())web.setBackgroundColor(Color.rgb(21,27,32));
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
@@ -112,7 +258,19 @@ public final class MainActivity extends Activity {
                 if(r.getUrl().toString().startsWith(origin))return null;
                 return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
             }
-            @Override public void onPageFinished(WebView v,String u){ready=true;}
+            @Override public void onPageFinished(WebView v,String u){
+                if(v==web && u!=null && u.startsWith(origin))ready=true;
+            }
+            @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){
+                offline(v, !detail.didCrash());
+                return true;
+            }
+            @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError error){
+                if(r.isForMainFrame())root.post(()->offline(v,true));
+            }
+            @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse response){
+                if(r.isForMainFrame())root.post(()->offline(v,false));
+            }
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams params){
@@ -123,34 +281,77 @@ public final class MainActivity extends Activity {
             }
         });
         root.removeAllViews();root.addView(web);
-        web.loadUrl(url,Collections.singletonMap("X-Restorer-Token",token));
+        web.loadUrl(url,new HashMap<>(Collections.singletonMap("X-Restorer-Token",token)));
+    }
+    private void releaseView(){
+        final WebView old=web;
+        ready=false;web=null;picker=null;phone.abort();
+        if(old==null)return;
+        root.removeView(old);
+        try{old.destroy();}catch(RuntimeException | LinkageError ignored){}
+    }
+    // Reattach to the same workspace without replaying a POST.
+    private void offline(WebView view, boolean recover){
+        if(view!=web || isDestroyed() || isFinishing())return;
+        releaseView();
+        retryPanel("工作台页面已中断\n\n请重新连接，或用浏览器继续。\n如有建造任务，请先核对进度。","重新连接",this::reconnect);
+        if(recover && (lastRecovery==0 || SystemClock.elapsedRealtime()-lastRecovery>30000)){
+            recoverWhenResumed=true;
+            if(resumed)root.post(this::reconnect);
+        }
+    }
+    private void reconnect(){
+        if(web!=null || isDestroyed() || isFinishing() || !resumed)return;
+        lastRecovery=SystemClock.elapsedRealtime();
+        if(notice.getParent() instanceof ViewGroup)((ViewGroup)notice.getParent()).removeView(notice);
+        show(origin,localToken);
     }
     void message(String s){runOnUiThread(()->Toast.makeText(this,s,Toast.LENGTH_LONG).show());}
     void js(String text){runOnUiThread(()->{if(web!=null&&!isDestroyed())web.evaluateJavascript(text,null);});}
     @Override protected void onResume(){
         super.onResume();
-        if(ready)js("window.phoneRefresh && phoneRefresh()");
+        resumed=true;
+        LoginSyncService.returned();
+        if(recoverWhenResumed)reconnect();
+        if(ready)js("window.refreshAuthorization?.(); window.phoneRefresh?.()");
+    }
+    @Override protected void onPause(){
+        resumed=false;
+        super.onPause();
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration config){
+        super.onConfigurationChanged(config);
+        root.requestApplyInsets();
+        if(nightMode!=phone.night()){
+            nightMode=phone.night();
+            js("window.dispatchEvent(new Event('systemthemechange'))");
+        }
     }
     @Override public void onBackPressed(){
         if(web==null || !ready){super.onBackPressed();return;}
-        web.evaluateJavascript("window.handleStudioBack?.() || false",result->{
-            if(!"true".equals(result) && web!=null && !isDestroyed()){
+        final WebView current=web;
+        current.evaluateJavascript("window.handleStudioBack?.() || false",result->{
+            if(!"true".equals(result) && web==current && !isDestroyed()){
                 if(web.canGoBack())web.goBack();else moveTaskToBack(true);
             }
         });
     }
     @Override protected void onDestroy(){
-        phone.abort();
-        if(web!=null){web.removeJavascriptInterface("StudioPhone");root.removeView(web);web.destroy();web=null;}
+        releaseView();
+        if(access!=null)access.close();
         worker.shutdown();super.onDestroy();
     }
-    void saveAs(File f,String name){
+    void saveAs(File f,String name){saveAs(f,name,-1);}
+    void saveAs(File f,String name,int pair){
         runOnUiThread(()->{
             if(pending!=null){message("请先完成上一次保存");return;}
-            pending=f;
-            try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name),SAVE);}
-            catch(Exception ex){pending=null;message("无法打开保存窗口");}
+            pending=f;pendingPair=pair;
+            try{
+                Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name);
+                if(pair>=0)save.putExtra(DocumentsContract.EXTRA_INITIAL_URI,LauncherDocuments.initial(devices.installed(pair),false));
+                startActivityForResult(save,SAVE);
+            }catch(Exception ex){pending=null;pendingPair=-1;message("无法打开保存窗口");}
         });
     }
     @Override protected void onActivityResult(int req,int code,Intent data){
@@ -181,11 +382,15 @@ public final class MainActivity extends Activity {
             picker.onReceiveValue(u==null?null:new Uri[]{u});picker=null;
         } else if(req==SAVE && pending!=null){
             File f=pending;pending=null;
+            int pair=pendingPair;pendingPair=-1;
             worker.execute(()->{
                 try{
                     if(u==null)return;
                     copy(new FileInputStream(f),getContentResolver().openOutputStream(u,"wt"),300L<<20);
-                    message("已保存到选定位置");
+                    if(pair>=0){
+                        String path=LauncherDocuments.jarPath(u,devices.installed(pair));
+                        js("window.pairSaved?.("+pair+","+JSONObject.quote(path==null?"":path)+")");
+                    }else message("已保存到选定位置");
                 }catch(Exception e){message("保存失败："+e.getMessage());}
                 finally{if(f.getParentFile().equals(getCacheDir()))f.delete();}
             });
@@ -214,6 +419,13 @@ public final class MainActivity extends Activity {
         if(!temp.mkdirs())throw new IOException("无法创建导入目录");
         try{
             Map<String,String> dirs=children(u,DocumentsContract.getTreeDocumentId(u));
+            if(!dirs.containsKey("region")&&dirs.containsKey("dimensions")){
+                String mc=children(u,dirs.get("dimensions")).get("minecraft");
+                if(mc!=null){
+                    String primary=children(u,mc).get("overworld");
+                    if(primary!=null)dirs=children(u,primary);
+                }
+            }
             long remaining=Math.min(1024L<<20,Math.max(0L,home.getUsableSpace()-(64L<<20)));
             for(String name:new String[]{"region","entities"}){
                 if(!dirs.containsKey(name))throw new IOException("请选择同时包含 region 和 entities 的维度文件夹");
@@ -245,18 +457,32 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void bars(final boolean dark,final String hex){
             if(hex==null || !hex.matches("#[a-fA-F0-9]{6}"))return;
-            runOnUiThread(()->{
-                if(isDestroyed())return;
-                int color=Color.parseColor(hex);
+            root.post(()->{
+                if(isDestroyed() || isFinishing() || !root.isAttachedToWindow())return;
+                final int color=Color.parseColor(hex);
                 root.setBackgroundColor(color);
                 if(web!=null)web.setBackgroundColor(color);
-                Window w=getWindow();
-                w.setStatusBarColor(color);
-                w.setNavigationBarColor(color);
-                View view=w.getDecorView();
-                int mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                int flags=view.getSystemUiVisibility();
-                view.setSystemUiVisibility(dark ? flags & ~mask : flags | mask);
+                try{
+                    Window w=getWindow();
+                    if(Build.VERSION.SDK_INT<35){
+                        w.setStatusBarColor(color);
+                        w.setNavigationBarColor(color);
+                    }
+                    if(Build.VERSION.SDK_INT>=30){
+                        WindowInsetsController controller=root.getWindowInsetsController();
+                        if(controller==null)return;
+                        int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                        controller.setSystemBarsAppearance(dark?0:mask,mask);
+                        return;
+                    }
+                    View view=root.getRootView();
+                    int mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    int flags=view.getSystemUiVisibility();
+                    view.setSystemUiVisibility(dark ? flags & ~mask : flags | mask);
+                }catch(RuntimeException | LinkageError ignored){
+                    android.util.Log.w("Restorer","System bar appearance unavailable");
+                }
             });
         }
         @JavascriptInterface public String runtime(){return Embedded.version();}
@@ -299,7 +525,8 @@ public final class MainActivity extends Activity {
             worker.execute(()->{
                 try{
                     File file=new File(Python.getInstance().getModule("mobile").callAttr("export_agent",Launchers.LABEL[i]).toString());
-                    saveAs(file,file.getName());
+                    String unique="Restorer-"+Launchers.LABEL[i]+"-"+UUID.randomUUID().toString().substring(0,6)+".jar";
+                    saveAs(file,unique,i);
                 }catch(Exception ex){message("导出失败："+ex.getMessage());}
             });
         }
@@ -311,8 +538,13 @@ public final class MainActivity extends Activity {
             else if("device".equals(route))url="https://www.microsoft.com/devicelogin";
             else return;
             runOnUiThread(()->{
+                if(!resumed || isFinishing() || isDestroyed())return;
+                LoginSyncService.begin(MainActivity.this);
                 try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));}
-                catch(Exception e){message("无法打开浏览器，请手动访问页面显示的微软地址");}
+                catch(Exception e){
+                    LoginSyncService.returned();
+                    message("无法打开浏览器，请手动访问页面显示的微软地址");
+                }
             });
         }
         @JavascriptInterface public boolean copyDeviceCode(String code){
@@ -332,17 +564,33 @@ public final class MainActivity extends Activity {
                 if(worldJob!=null)return;
                 worldJob=job;
                 try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/zip").putExtra(Intent.EXTRA_TITLE,"Restorer-world-1.0.0.zip"),WORLD_SAVE);}
+                    .setType("application/zip").putExtra(Intent.EXTRA_TITLE,"Restorer-world.zip"),WORLD_SAVE);}
                 catch(Exception e){worldJob=null;message("无法打开保存窗口");}
             });
         }
-        @JavascriptInterface public void world(){runOnUiThread(()->{
-            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),TREE);}
-            catch(Exception ex){message("无法打开目录选择器");}
+        @JavascriptInterface public void world(){chooseTree(-1);}
+        @JavascriptInterface public void chooseSave(int i){if(i==0||i==1)chooseTree(i);}
+        private void chooseTree(int launcher){runOnUiThread(()->{
+            try{
+                Intent tree=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                if(launcher>=0)tree.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+                    LauncherDocuments.initial(devices.installed(launcher),true));
+                startActivityForResult(tree,TREE);
+            }catch(Exception ex){message("无法打开目录选择器");}
         });}
-        @JavascriptInterface public void clipboard(String arg){
-            if(!arg.startsWith("-javaagent:")||arg.length()>1000||arg.contains("\n"))return;
-            runOnUiThread(()->{getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("JVM",arg));message("已复制 JVM 参数");});
+        @JavascriptInterface public void listWorlds(int request,int launcher,boolean root){
+            runOnUiThread(()->{if(ready&&resumed)access.list(request,launcher,root);else access.inactive(request);});
+        }
+        @JavascriptInterface public void copySelection(int request,int launcher,String id,int ax,int az,int bx,int bz){
+            runOnUiThread(()->{if(ready&&resumed)access.copy(request,launcher,id,ax,az,bx,bz);else access.inactive(request);});
+        }
+        @JavascriptInterface public void cancelRead(int request){runOnUiThread(()->access.cancel(request));}
+        @JavascriptInterface public boolean clipboard(String arg){
+            if(arg==null||!arg.startsWith("-javaagent:/")||arg.length()>1000||arg.contains("\n")||arg.contains("\r"))return false;
+            try{
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("JVM",arg));
+                return true;
+            }catch(RuntimeException ex){return false;}
         }
         synchronized void abort(){
             try{if(download!=null)download.close();}catch(IOException ignored){}

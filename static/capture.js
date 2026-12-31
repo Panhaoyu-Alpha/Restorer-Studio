@@ -34,16 +34,18 @@
       gameList.value = prev;
   }
   bind("scan-refresh", games);
-  bind("scan-connect", async () => {
-    const id = gameList.value;
+  async function connectGame(id){
     if (!id) throw Error("请进入世界并刷新进程");
     $("agent-note").textContent = "正在连接本机游戏…";
     try {
-      await call("connect", { pid: id, jdk_path: $("jdk-path").value.trim() });
+      if(window.StudioPhone)await discover();
+      if(!window.StudioPhone||!peers.some(p=>p.pid===id))
+        await call("connect", { pid: id, jdk_path: $("jdk-path").value.trim() });
       for (let i = 0; i < 10; i++) {
         await discover();
         if (peers.some((p) => p.pid === id)) {
           source.value = id;
+          access="auto";resetAuth();sessionKey="";
           show();
           $("agent-note").textContent = "已启用采集 · PID " + id;
           return;
@@ -56,7 +58,15 @@
       $("scan-help").open = true;
       throw e;
     }
-  });
+  }
+  bind("scan-connect",()=>connectGame(gameList.value));
+  if(window.StudioPhone)window.connectPhoneGame=async pid=>{
+    const id=String(pid);
+    await games();
+    if(![...gameList.options].some(x=>x.value===id))throw Error("游戏已退出，请进入世界后刷新");
+    gameList.value=id;
+    await connectGame(id);
+  };
   bind("scan-stop", async () => {
     const game = selected();
     if (!game) return;
@@ -345,7 +355,7 @@
     scan = data;
     const running = data.state === "running",
       ready = data.state === "ready";
-    $("scan-start").disabled = running;
+    $("scan-start").disabled = running||!!window.phoneReading;
     $("scan-cancel").hidden = !running;
     $("scan-report").hidden = true;
     $("scan-diff").hidden =
@@ -411,6 +421,10 @@
         ...(isAdmin()?adminArgs():{}),
       };
       $("scan-start").disabled = true;
+      if(args.source==="disk"&&window.preparePhoneCapture){
+        const snapshot=await window.preparePhoneCapture(args.a,args.b);
+        if(snapshot)args.snapshot=snapshot;
+      }
       draw(await call("start", args));
     } catch (e) {
       $("scan-start").disabled = false;
@@ -469,8 +483,13 @@
     $("include-air").checked = false;
     await makePlan();
   });
-  show();
-  games().catch((e) => ($("agent-note").textContent = e.message));
-  discover(true).catch((e) => toast(e.message, true));
+  if(document.body.classList.contains("portable")){
+    source.options[0].disabled=true;
+    choose("disk");
+  }else{
+    show();
+    games().catch((e) => ($("agent-note").textContent = e.message));
+    discover(true).catch((e) => toast(e.message, true));
+  }
   refresh();
 })();

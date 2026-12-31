@@ -14,6 +14,8 @@ lock = threading.Lock()
 def init(path):
     global base,channels
     base = Path(path)
+    # No ongoing capture survives a cold process start.
+    shutil.rmtree(base/"snapshots", ignore_errors=True)
     capture.ROOT = base/"phone-capture"
     shutil.rmtree(capture.ROOT, ignore_errors=True)
     capture.ROOT.mkdir(mode=0o700)
@@ -157,6 +159,19 @@ def relay(op,pid,job=None,payload=None):
     finally:c.close()
 
 
+def authorization_pending():
+    """The UI can be suspended while the system browser handles sign-in."""
+    return server is not None and server.authorization_pending()
+
+
+def browser_ticket():
+    # Only the native recovery button can request a handoff.
+    with lock:
+        if server is None:
+            raise RuntimeError("本机工作台尚未启动")
+        return server.issue_browser_ticket()
+
+
 def start(path):
     global server,boot
     with lock:
@@ -175,7 +190,8 @@ def start(path):
         ae.AgentExecutor.start=connect_executor
         capture.phone=relay
         token=secrets.token_hex(32)
-        server=web.make_server("127.0.0.1",0,token,base/"static",mobile=True)
+        server=web.make_server("127.0.0.1",0,token,base/"static",mobile=True,
+                               login_path=base/".restorer"/"via"/"via.login")
         threading.Thread(target=server.serve_forever,daemon=True).start()
         boot=f"http://127.0.0.1:{server.server_port}/|{token}"
         return boot

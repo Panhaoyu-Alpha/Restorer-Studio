@@ -22,3 +22,9 @@ dist/
 release/
 dependencies/
 .studio-signing/
+
+# Local ViaProxy state
+via.login
+saves.json
+.restorer/
+restorer-via-*/

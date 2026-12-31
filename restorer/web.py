@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import hmac
+import secrets
+import re
+import threading
+import time
 import shutil
 from .deploy import Site
 from . import appearance
@@ -24,6 +28,7 @@ STATIC_FILES = {
     "/static/appearance.css": "appearance.css",
     "/static/appearance.js": "appearance.js",
     "/static/design.js": "design.js",
+    "/static/impact.js": "impact.js",
     "/static/deploy.js": "deploy.js",
     "/static/capture.js": "capture.js",
     "/static/island.json": "island.json",
@@ -34,16 +39,19 @@ STATIC_FILES = {
 
 
 def make_server(
-    host: str, port: int, token: str, static_dir: Path, mobile: bool = False
+    host: str, port: int, token: str, static_dir: Path, mobile: bool = False, *, login_path=None
 ) -> ThreadingHTTPServer:
+    handoff_lock = threading.Lock()
+    handoff_code = browser_key = None
+    expires = 0.0
     state = AppState()
     capture = Capture()
-    site = Site(state, mobile)
+    site = Site(state, mobile, login_path=login_path)
     state.catalog = site.catalog
     site.helper = static_dir / "via_helper.py"
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "LitematicaRestorer/1.0.0"
+        server_version = "LitematicaRestorer/0.1.0"
 
         def parse_request(self):
             if not super().parse_request():
@@ -65,10 +73,16 @@ def make_server(
         def do_GET(self):
             try:
                 parsed = urlparse(self.path)
+                if parsed.path == "/open" and mobile:
+                    # No credentials in the page, URL path, cookies or HTTP logs.
+                    self._bytes((static_dir / "android-recovery.html").read_bytes(),
+                                "text/html; charset=utf-8",
+                                {"X-Frame-Options": "DENY", "Cross-Origin-Opener-Policy": "same-origin",
+                                 "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'none'"})
+                    return
                 if parsed.path == "/":
-                    if mobile:
-                        self._authorize(token)
-                    self._static_index(static_dir / "index.html", token)
+                    key = self._authorize(token) if mobile else token
+                    self._static_index(static_dir / "index.html", key)
                     return
                 if parsed.path in STATIC_FILES:
                     self._static_file(static_dir / STATIC_FILES[parsed.path])
@@ -91,7 +105,7 @@ def make_server(
                         self.send_header("Cache-Control", "no-store")
                         self.send_header(
                             "Content-Disposition",
-                            'attachment; filename="Restorer-world-1.0.0.zip"',
+                            'attachment; filename="Restorer-world-0.1.0.zip"',
                         )
                         self.end_headers()
                         shutil.copyfileobj(f, self.wfile, 256 * 1024)
@@ -144,6 +158,18 @@ def make_server(
         def do_POST(self):
             try:
                 parsed = urlparse(self.path)
+                if parsed.path == "/open" and mobile:
+                    # A valid launch grants access to the same document and jobs,
+                    # never to the native bridge or its independent API token.
+                    if self.headers.get("Origin") != f"http://127.0.0.1:{self.server.server_port}":
+                        self._json({"error": "只允许本机打开"}, 403)
+                        return
+                    key = self.server.redeem_browser_ticket(self.headers.get("X-Restorer-Launch", ""))
+                    if not key:
+                        self._json({"error": "请从应用重新打开"}, 403)
+                        return
+                    self._static_index(static_dir / "index.html", key)
+                    return
                 self._authorize(token)
                 revision = self.headers.get("X-Workspace-Revision")
                 if parsed.path == "/api/appearance":
@@ -240,9 +266,30 @@ def make_server(
                     elif op == "clients":
                         self._json({"clients": clients()})
                     elif op == "start":
+                        snapshot = None
                         if mobile and payload.get("source") == "disk":
                             payload["world"] = str(static_dir.parent / "world")
-                        self._json(capture.start(payload,state))
+                            if "snapshot" in payload:
+                                key = payload["snapshot"]
+                                if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{32}", key):
+                                    raise ValueError("采集来源已失效，请重新选择世界")
+                                root = static_dir.parent / "snapshots"
+                                pending = root / key
+                                snapshot = root / ("reading-" + key)
+                                try:
+                                    if not pending.is_dir() or pending.is_symlink():
+                                        raise ValueError("选区副本已失效，请重新开始采集")
+                                    pending.rename(snapshot)
+                                except OSError:
+                                    raise ValueError("选区副本不可用，请重新开始采集") from None
+                                payload["world"] = str(snapshot)
+                        try:
+                            reply = capture.start(payload, state, transient=snapshot is not None)
+                        except Exception:
+                            if snapshot is not None:
+                                shutil.rmtree(snapshot, ignore_errors=True)
+                            raise
+                        self._json(reply)
                     elif op == "status":
                         self._json(capture.status())
                     elif op == "cancel":
@@ -283,11 +330,17 @@ def make_server(
             except Exception as exc:
                 self._handle_error(exc)
 
-        def _authorize(self, expected: str) -> None:
+        def _authorize(self, expected: str) -> str:
             supplied = self.headers.get("X-Restorer-Token", "")
-            if not hmac.compare_digest(supplied, expected):
-                self._json({"error": "访问令牌无效"}, 403)
-                raise PermissionError("访问令牌无效")
+            if supplied.isascii():
+                if hmac.compare_digest(supplied, expected):
+                    return supplied
+                if mobile:
+                    with handoff_lock:
+                        if browser_key and hmac.compare_digest(supplied, browser_key):
+                            return supplied
+            self._json({"error": "访问令牌无效"}, 403)
+            raise PermissionError("访问令牌无效")
 
         def _content_length(self, maximum: int) -> int:
             raw = self.headers.get("Content-Length")
@@ -378,9 +431,41 @@ def make_server(
                 self._json({"error": "软件内部错误，请查看启动窗口"}, 500)
 
     class StudioServer(ThreadingHTTPServer):
+        def issue_browser_ticket(self):
+            nonlocal handoff_code, expires
+            if not mobile or self.server_address[0] != "127.0.0.1":
+                raise RuntimeError("仅限 Android 本机工作台")
+            with handoff_lock:
+                handoff_code = secrets.token_hex(32)
+                expires = time.monotonic() + 90
+                return handoff_code
+
+        def redeem_browser_ticket(self, code):
+            nonlocal handoff_code, browser_key
+            with handoff_lock:
+                if not handoff_code or time.monotonic() >= expires:
+                    handoff_code = None
+                    return None
+                if not code.isascii() or not hmac.compare_digest(code, handoff_code):
+                    return None
+                handoff_code = None
+                browser_key = secrets.token_hex(32)
+                return browser_key
+
+        def authorization_pending(self) -> bool:
+            """Only a boolean crosses into the Android service. No HTTP endpoint."""
+            with site.lock:
+                via_waiting = (
+                    site.status.get("state") == "running"
+                    and not site.stop.is_set()
+                    and site.status.get("phase") in ("via_start", "via_code", "via_profile")
+                )
+            return via_waiting or site.account.snapshot()["stage"] in ("code", "waiting")
+
         def server_close(self):
             with site.lock:
                 site.stop.set()
+                site.via_login.release()
                 worker = site.worker
             if worker and worker.is_alive():
                 worker.join(8)

@@ -43,7 +43,7 @@ def find_minecraft_processes(include_all_java: bool = False) -> list[MinecraftPr
     try:
         import psutil
     except ImportError as exc:
-        raise ProcessDiscoveryError("缺少 psutil，请先运行 start.cmd 安装依赖") from exc
+        raise ProcessDiscoveryError("检测游戏进程需要 psutil。可用 python -m pip install psutil 安装。离线编辑和存档分析仍可使用。") from exc
 
     found = []
     for process in psutil.process_iter(["pid", "name", "exe", "cmdline", "cwd"]):

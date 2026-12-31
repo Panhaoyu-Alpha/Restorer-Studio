@@ -1,11 +1,22 @@
 """Interactive Microsoft public-client login. No saved passwords or refresh tokens."""
 
-import json, re, secrets, threading, time, uuid, urllib.request, urllib.parse, urllib.error
+import json, math, re, secrets, threading, time, uuid, urllib.request, urllib.parse, urllib.error
 from dataclasses import dataclass, field
 
 AUTH = "https://login.microsoftonline.com/consumers/oauth2/v2.0/"
 MC = "https://api.minecraftservices.com/"
 JOIN = "https://sessionserver.mojang.com/session/minecraft/join"
+
+
+# Whitelist public error labels. Never pass through a service response body.
+AUTH_MESSAGES = {
+    "authorization_declined": "微软授权已被拒绝，请核对本人账号和应用名称",
+    "access_denied": "授权请求未获批准，请核对账号和应用权限",
+    "expired_token": "微软确认本次设备码已过期，请重新登录",
+    "bad_verification_code": "微软未识别本次设备码，请关闭旧页面并重新登录",
+    "invalid_client": "请核对公开 Client ID 和应用的公共客户端设置",
+    "unauthorized_client": "当前应用无权使用此登录方式，请检查公共客户端设置",
+}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -14,7 +25,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def request(url, *, form=None, data=None, token=None):
-    headers = {"Accept": "application/json", "User-Agent": "Restorer/1.0.0"}
+    headers = {"Accept": "application/json", "User-Agent": "Restorer/0.1.0"}
     body = None
     if form is not None:
         body = urllib.parse.urlencode(form).encode()
@@ -35,13 +46,16 @@ def request(url, *, form=None, data=None, token=None):
             err = json.loads(exc.read(16384))
         except Exception:
             err = {}
-        if url == AUTH + "token" and err.get("error") in (
+        reason = err.get("error") if isinstance(err, dict) else ""
+        if not isinstance(reason, str):
+            reason = ""
+        if url == AUTH + "token" and reason in (
             "authorization_pending",
             "slow_down",
         ):
-            return {"error": err["error"]}
+            return {"error": reason}
         if url.startswith(AUTH):
-            msg = "微软授权被拒绝或已过期，请检查应用 ID、个人账户和公共客户端设置"
+            msg = AUTH_MESSAGES.get(reason, "微软未能完成授权，请检查网络、个人账户和应用设置")
         elif url == JOIN:
             msg = "Minecraft 会话验证失败，请重新登录"
         elif url.endswith("login_with_xbox"):
@@ -133,10 +147,10 @@ class Account:
                 self.state = dict(stage="idle", message="登录已过期")
             result = dict(self.state, configured=bool(APPLICATION_ID))
             if result["stage"] == "code":
-                remaining = int(self.code_deadline - time.monotonic())
+                remaining = math.ceil(self.code_deadline - time.monotonic())
                 if remaining <= 0:
                     return dict(stage="waiting", configured=bool(APPLICATION_ID),
-                                message="设备码已过期，正在确认授权状态…")
+                                message="正在确认设备授权结果…")
                 result["remaining"] = remaining
             return result
 

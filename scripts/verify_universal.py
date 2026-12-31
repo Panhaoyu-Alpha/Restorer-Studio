@@ -35,6 +35,9 @@ def verify(folder):
         assert (j/'lib/security/cacerts').is_file()
         for fn in (ROOT/'static').glob('*'):
             if fn.is_file():assert (rt/'static'/fn.name).read_bytes()==fn.read_bytes(),fn
+        for name in ('mobile.css', 'navigation.js'):
+            extra=Path('android/assets')/name
+            assert (rt/extra).read_bytes()==(ROOT/extra).read_bytes(),extra
         for fn in [ROOT/'app.py',*(ROOT/'restorer').glob('*.py')]:
             path=rt/fn.relative_to(ROOT).with_suffix('.pyc')
             assert path.stat().st_size>50,path

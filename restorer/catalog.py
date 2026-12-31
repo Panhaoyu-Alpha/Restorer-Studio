@@ -18,7 +18,7 @@ RELEASES = {k: row[2:] for k, row in BUNDLED.items() if row[1] == "release"}
 
 
 def fetch(url):
-    req = Request(url, headers={"User-Agent": "Restorer/1.0.0", "Cache-Control": "no-cache"})
+    req = Request(url, headers={"User-Agent": "Restorer/0.1.0", "Cache-Control": "no-cache"})
     with urlopen(req, timeout=8) as resp:
         data = resp.read(LIMIT + 1)
     if len(data) > LIMIT:

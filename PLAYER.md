@@ -1,61 +1,132 @@
-# Restorer Player 1.0.0
+# Restorer Studio · 玩家进服
 
-免启动建造支持 Windows、Linux（均有 x64 和 ARM64）和 Android。内置 Java 版协议客户端可直连或通过同机 ViaProxy 连接，也可单独选择 MCC。投影建造无需启动 Minecraft 图形客户端，无需 Servux 或服务端模组。ViaProxy 路径需要 Java 运行时。工具不会安装或分发 Minecraft 游戏本体。
+在「免启动建造」里，你可以用自己的 Java 版角色进服建造，无需启动 Minecraft 图形客户端、安装 Servux 或其他服务端模组。请只在本人拥有或明确获准自动建造的服务器上使用。Restorer 不包含 Minecraft 游戏本体。
 
-快照、预发布和 RC 可用内置协议直连。选择快照后，界面会停用不支持它的 ViaProxy 与 MCC。手动改回受支持的正式版可恢复。每个版本的协议号、包编号和手持物品编号分别来自对应原版注册表。最新版本可能暂时只开放存档、RCON 和 AI。详见 UNIVERSAL.md。
+**如果微软页面显示成功，工作台仍在等待，先回到 Restorer 查看「核对角色」。** 设备码验证完成后，ViaProxy 还要取得并选中你的 Java 版角色。此时请勿点「重新取码」，它会中断原来的登录。
 
-## 没有 Azure 订阅时
+## 用 ViaProxy 直接建造
+
+选择支持的正式版，填写自己的 Java 版角色名与服务器地址，完成[建造预览和确认](#正式进服建造)后点「确认连接并建造」。如果看到微软设备码，按本次提示完成授权。**同一角色首次通过核对后，工作台会在进服前自动保存登录。** 随后即使连接中断、白名单不符或游戏拒绝建造指令，已保存的登录仍可复用。确认建造后请留意任务进度，验证成功会继续进服。
+
+## 可选的 ViaProxy 登录测试
+
+这项测试只核对账号和角色。**无需导入投影、输入服务器地址或确认建造。** 即使地址栏里已有内容，测试也只使用本机预留的空闲端口，不会进入游戏服务器或发送建造操作。
+
+1. Android 底部点「建造」，桌面端找到「免启动建造」。切换到「玩家进服」，在「玩家进服 · Java 版本」点「正式版」，选择支持的版本，再选「正版 · ViaProxy（正式版）」。
+2. 在「Java 版角色名」填写游戏内名称，限 3～16 位英文字母、数字或下划线。请勿填写邮箱或 Xbox 昵称。点「只测试 ViaProxy 登录」。
+3. 首次使用会下载并校验约 51 MiB 的 ViaProxy 3.5.1。等「微软设备验证」卡片出现，点「去微软验证」。若没有自动填入，点「复制代码」，将本次代码粘贴到微软官方页面。请核对域名、应用名和授权请求。
+4. 网页显示成功后返回工作台。若仍看到设备码卡片，可以点「刷新授权状态」查询同一次登录。等待「核对角色」完成。
+5. 核对测试结果中的角色名。测试结束时会关闭临时代理。Android APK、Windows 和 Linux 的内置模式会保存登录，**重启应用后自动恢复**。导入投影并按[正式进服建造](#正式进服建造)的步骤操作。
+
+测试能帮助区分登录问题和服务器问题。服务器的连通性、版本、白名单、建造权限与目标区块需要在实际进服时检查。开始测试会清除上一次待确认的建造预览，已生成的世界 ZIP 仍可保存。
+
+### 哪些建造可以沿用登录
+
+- **同一角色**　选择 ViaProxy，填写同一 Java 版角色名，大小写不限。可以更换服务器或切换到另一个已适配的正式版。每次都要核对目标并手动确认建造。代理会重新连接，服务器仍会检查账号与权限。
+- **同一设备与系统用户**　工作台长期保存最近一位通过核对的角色，不设固定期限。关闭应用后重新打开即可恢复。点击「退出登录」、开始新的登录测试或清除应用数据会移除原登录。在建造时直接改填另一角色名，原记录会保留到新角色通过验证。
+- **其他情况**　外接 Termux 的手动配对模式不共享本机登录。若微软或游戏服务已拒绝该账号，请重新测试，确认角色后再核对预览。
+
+### 倒计时与重新取码
+
+ViaProxy 的控制台提示没有提供微软设备码的精确有效期。工作台参考 [MinecraftAuth 的默认等待时间](https://github.com/RaphiMC/MinecraftAuth/blob/main/README.md)，从收到代码起显示 **5 分钟建议操作时间**。授权服务或 ViaProxy 可能提前返回结果。倒计时结束后，应用会隐藏短码，继续等候原进程的角色确认，最长再等 90 秒。只有收到明确的过期信号才会提示设备码过期。
+
+「刷新授权状态」只查询进度。「重新取码」只在本次任务仍显示可更新的设备码时可用。若微软页面拒绝旧码，请关掉旧页面，重新取码后从新卡片打开验证页。开始核对角色后无法换码。任务结束后，点「返回登录测试」回到角色名处，核对后再点测试按钮。正式建造在登录阶段失败时，点「重新核对预览」，再次确认后才能重试。
+
+### 按提示排查
+
+| 看到的提示 | 可以做什么 |
+| --- | --- |
+| 正在核对角色 | 保持 Restorer 运行。若卡片仍在，刷新授权状态即可，无需重复验证。 |
+| 授权被拒绝、设备码未识别或过期 | 核对账号和网页上的申请，关闭旧页，只使用当前操作生成的设备码。 |
+| 等待授权超时、未收到角色确认 | 检查网络、系统时间和应用是否被系统关闭，再单独测试。超时本身无法说明设备码是否过期。 |
+| Xbox 登录未完成 | 检查 Xbox 档案、家庭设置与多人游戏权限。 |
+| 无法读取 Java 版角色、角色名不符 | 核对账号的 Java 版许可、角色档案和游戏内名称。角色不匹配会在进服前停止。 |
+| 账号验证未完成，未指明具体服务 | 组件没有返回足够的诊断信息。依次检查网络、Xbox 档案和 Java 版许可。 |
+| 下载、校验或 Java 启动失败 | 检查 GitHub 下载是否可用、剩余存储空间和 Java 运行时。校验失败的组件不会启动。 |
+| 已进服后中断 | 先检查世界和最后一条已确认操作。已放置的方块、生成的实体不会自动撤回。 |
+
+## 选择连接方式
 
 | 方式 | 适用条件 |
 | --- | --- |
-| 存档副本 | 提供已关闭的 Java 世界 ZIP，最大 1 GiB。 |
-| 玩家进服 → 获授权的离线私服 | 服务器本来就采用离线验证，且你有使用该角色和自动建造的授权。不需要 Azure。 |
-| RCON | 服主提供管理端口和密码。仅限可信内网或 VPN。 |
-| 玩家进服 → 正版 · ViaProxy | Java 版 26.1 到 26.4.1 的七个正式版。自带 Java，安卓内嵌 Termux 终端核心。 |
-| 玩家进服 → 正版 · MCC | x64 桌面自动模式采用 2.0 EA13，支持至 26.3。519 脚本只用于手动配对，支持到 26.2。 |
-| 玩家进服 → 正版直连 · Client ID | 项目需配置获批的公开应用 ID。玩家只需拥有 Java 版游戏及相应服务器权限，无需个人 Azure 订阅。 |
+| 正版 · ViaProxy | 支持 26.1、26.1.1、26.1.2、26.2、26.3、26.4、26.4.1。使用 ViaProxy 自带的登录流程，无需填写项目 Client ID。 |
+| 正版 · MCC | x64 桌面自动模式采用 2.0 EA13，支持至 26.3。519 脚本只用于手动配对，支持至 26.2。 |
+| 正版直连 · Client ID | 项目需配置获批的公开应用 ID，适用于已适配的正式版、快照版、预发布版和 RC。 |
+| 获授权的离线私服 | 服务器已采用离线验证，且你有使用该角色和自动建造的授权。支持已适配的快照。 |
+| 存档副本 | 无需进服。退出世界后提供完整的 Java 世界 ZIP，最大 1 GiB。 |
+| RCON | 服主提供管理端口和密码。仅在可信内网或 VPN 使用。 |
 
-本次交付没有预置已获批的微软应用 ID。请勿将第三方启动器的 ID 用于本项目。离线登录不能用于需要正版验证的服务器。程序不会更改服务器验证设置，也不会提供登录插件的密码。
+新版本可能尚未适配玩家协议。切换到快照版、预发布版或 RC 时，ViaProxy 和 MCC 会停用。详见 [Universal 说明](UNIVERSAL.md)。当前源码未预置获批的微软应用 ID。请勿使用其他启动器的应用 ID。程序不会更改服务器验证设置或提供登录插件的密码。
 
-## 正版建造测试版
+### 运行环境和隐私
 
-推荐先在有备份的测试世界放一个普通方块。导入投影，进入「免启动建造 → 玩家进服 → 正版 · ViaProxy」，填入主机、游戏端口、本人 Java 版角色名、真实版本、维度和坐标。选择指令或快捷栏，核对预览，勾选确认后点击「确认连接并建造」。保持 Restorer 运行。请提前把角色停在合适的位置，退出该角色其他在线会话。
+- **Python 单文件版**　使用 `--mobile` 可采用手机浏览器布局。Java 需自行安装并加入系统路径。保持终端在运行，浏览器版无原生配对和短时前台服务。
+- **Android APK**　使用内置 Java 和独立 ViaProxy 进程，无需配对 FCL、ZL2 或安装外部 Termux。可在「启动器 → 打开 Termux 终端 → 检测 Java」检查运行时。32 位 x86 使用 OpenJDK 21，其他三种架构使用 OpenJDK 25。终端使用系统 shell，未集成完整的软件仓库。
+- **切换到浏览器时**　从应用点「去微软验证」后，Android 版会尝试以临时前台服务维持登录。若系统显示登录通知，可点通知返回工作台。若系统限制后台登录，请分屏验证或完成后尽快返回。该服务不会代替你启动或重试任务。
+- **Windows / Linux**　请完整解压 Universal 发行包并保留各架构的 `java25` 目录。直接运行源码时，若未找到内置 Java，程序会尝试系统路径中的 `java`。
+- **组件与缓存**　首次使用从 [ViaProxy 发布页](https://github.com/ViaVersion/ViaProxy/releases) 下载组件并核对固定的 SHA-256 摘要。桌面端也可将原始文件放到用户主目录下的 `.restorer/via/ViaProxy-3.5.1.jar`。Android 使用应用私有目录。已有组件校验不通过时，只有重新下载的文件通过校验后才会替换缓存。
+- **临时代理**　ViaProxy 仅绑定 `127.0.0.1` 的临时端口。本机其他进程可能访问该端口，请只在可信个人设备上使用，不要转发端口。需要停止时，请点「取消任务」并等待结束。
+- **设备码**　自动复制默认关闭，在当前工作台中启用后，每个新码自动复制一次。剪贴板可能跨设备同步。不要分享代码、带码链接、令牌、账号文件或配对脚本。Restorer 不读取其他启动器的账号缓存。
 
-- **Windows / Linux** 完整解压，保留 java25。使用自带 Temurin 25.0.6 EA。自动 MCC 使用 2.0 EA13 的经典控制台，按角色名和维度限制每条指令，根据英文回执统计结果，异常或超时中止。
-- **Android** 打开「启动器」查看内置 Java，点「打开 Termux 终端」后可点「检测 Java」。ViaProxy 使用独立进程，无需打开终端。终端包含 Termux 模拟器、视图与 PTY，使用 Android 系统 shell。未集成完整 apt/pkg 软件仓库。ARM 手机和 x86_64 使用 OpenJDK 25.0.5.1。32 位 x86 用 OpenJDK 21.0.13.1 兼容模式。
-- **确认建造后** ViaProxy 首次下载约 51 MiB 的 JAR，使用临时任务目录。请根据应用显示的设备码前往微软官方页面授权。返回工作台等待角色核对。
+### 登录资料如何保存
 
-- **MCC 手动配对** 已在本机使用 MCC 519 时可选择这条路径。用正版账号在 MCC 进入预览目标，保存 Restorer.cs 到 MCC 工作目录，然后在 MCC 输入 `/script Restorer.cs`。脚本会复核主机名、端口、角色与协议。请使用明确的主机和端口，避免 SRV 重定向。脚本仅将等待中的系统指令回执交给本机 Restorer。若同时使用其他依赖 MCC 数据包事件的脚本，建议先关闭其他脚本。结束后手动退出 MCC 并删除脚本。
-- 配对文件只用于本次已确认任务，等待配对最长 10 分钟。它们含有临时本机配对信息，不要转发。不要向任何人发送密码、验证码、配对文件或令牌。若提示的应用或操作与本人发起的请求不符，请取消。使用第三方应用仍需要微软和 Minecraft 服务可用，需本人有正版许可、多人权限与服务器授权。
-- ViaProxy 与 MCC 分别通过自己的登录功能处理授权。内置直连才使用项目 ID。Restorer 不读取启动器的账号缓存。ViaProxy 会将账号数据写入任务临时目录，正常结束时清理，强制退出或崩溃可能残留进程或临时文件。ViaProxy 仅绑定 127.0.0.1 的临时端口，本机其他进程可能连接该端口，只能在可信个人设备上使用。不要转发端口。需要停用时优先点取消并等待进程退出。手动启动的 MCC 使用用户自己的缓存设置。
-- 首次下载会核对固定版本的 SHA-256。也可自行从以上发布页下载到用户主目录下的 `.restorer/via/ViaProxy-3.5.1.jar` 或 `.restorer/mcc-ea13/` 下对应的原始文件名。请保留 MCC 下载包的原始文件名。安卓的 ViaProxy 缓存位于应用私有目录。工具不分发这些上游程序。
+直接建造或登录测试核对角色成功后，工作台会保存 ViaProxy 原生账号资料，其中包含能够代表你登录的凭据。请勿分享账号文件、日志或代理目录。应用启动后只恢复登录资料，不会自动进入服务器或继续上次建造。
 
-## 操作
+| 平台 | 本机保护方式 |
+| --- | --- |
+| Android APK | 由 Android Keystore 管理密钥，使用 AES-GCM 加密保存资料。 |
+| Windows | 使用当前 Windows 用户的 DPAPI 保护登录资料，默认保存到 `%LOCALAPPDATA%\Restorer-Studio\via.login`。 |
+| Linux | 使用权限为 `0700` 的私有目录和权限为 `0600` 的原生 ViaProxy 账号文件 `~/.restorer/via/via.login`。文件内容未经额外加密，同一系统用户运行的程序仍可能读取。 |
 
-1. 导入可信投影，设置区域、镜像和替换策略，进入「免启动建造」。需要时可先在编辑器调整。
-2. 选择「玩家进服」。输入主机名或 IP，以及实际游戏端口。请直接指定目标服务器端口，不自动解析 SRV、转服或代理附加参数。在「玩家进服 · Java 版本」选「快照版」「预发布 / RC」或「正式版」，确认实际版本号、目标维度和坐标。角色应提前停在该维度的安全位置，退出该账号的其他在线会话。
-3. 选择认证方式。离线私服填写本人的角色名并确认授权。选择「正版直连 · Client ID」时由 Restorer 发起设备代码登录，微软官方验证页负责确认。不会启动 Minecraft 或读取启动器的账号文件。
-4. 选择建造方式并核对缩略图、边界和数量。勾选确认后才会进服。请先备份世界。手机操作时保持应用在前台。取消、断线和报错不会回滚已执行的操作。工具不会自动重试召唤实体。
-5. Android 使用独立应用 ID io.litematica.restorer.studio，与 Studio 0.5.2 和 0.5.3 使用相同证书，可与其他包名的旧应用并存。跨应用无法继承数据、使用情况访问权限和原有 FCL/ZL2 配对。新功能不需要配对。若使用旧版采集功能，请从新包重新导出配对文件。
+若系统密钥服务不可用、权限不足或磁盘写入失败，本次登录可能只在当前工作台进程内可用。请确认登录卡片显示「已保存在本机」。若只显示「仅本次运行可用」，请检查存储权限与可用空间，解决问题后重新登录。
+
+每次启动代理时，ViaProxy 都会在独立的临时目录中读写原生账号文件，正常结束后清理。强制终止或崩溃可能留下进程或临时文件。使用共用设备时，完成任务后请点「退出登录」删除已保存的资料。关闭窗口或重启设备会保留登录。
+
+微软和游戏服务仍会检查授权。若授权被拒绝、撤销或令牌无法刷新，请重新测试登录，核对角色后再开始建造。设备码的倒计时只针对当次授权，不影响已保存登录的期限。
+
+### MCC 配对
+
+- **自动启动**　x64 桌面端可选择后台启动 MCC EA13。首次使用下载并校验组件，也可从 [MCC 发布页](https://github.com/MCCTeam/Minecraft-Console-Client/releases/tag/v2.0.0-early-access.13) 取得对应系统的原始压缩包，保留原文件名放到用户主目录的 `.restorer/mcc-ea13/`。自动模式会按角色名和维度限制每条指令，根据英文回执统计结果，异常或超时中止。
+- **手动配对**　使用同机 MCC 519 时，用本人正版账号进入预览目标，保存 `Restorer.cs` 到 MCC 工作目录，输入 `/script Restorer.cs`。脚本会复核主机、端口、角色与协议。若同时使用其他依赖 MCC 数据包事件的脚本，建议先关闭。结束后手动退出 MCC 并删除配对脚本。手动启动的 MCC 使用其自身缓存设置。
+
+MCC 519 配对文件只用于本次已确认任务，等待配对最长 10 分钟。这个时限与 ViaProxy 的微软设备码倒计时相互独立。
+
+## 正式进服建造
+
+1. 备份世界。建议先在获授权的测试世界用一个普通方块试建。导入可信投影，设置区域、镜像和替换策略，进入「免启动建造」。
+2. 选择「玩家进服」，输入主机名或 IP 和实际游戏端口。请直接指定目标端口，避免依赖 SRV 重定向或转服。选择与服务器一致的 Java 版本、维度和坐标。提前把角色停在该维度的安全位置，退出该角色的其他在线会话。
+3. 选择登录方式。ViaProxy 和 MCC 填写本人 Java 版角色名。使用正版直连时，先点「登录 Microsoft」并完成验证。离线私服需填写本人的角色名并确认授权。
+4. 选择玩家指令或快捷栏放置（MCC 仅支持指令）。先阅读服规并检查「自动确认服务器规则」选项，再点「核对预览」，检查目标、范围和数量。
+5. 勾选建造确认。使用 ViaProxy 时点「确认连接并建造」，已有的同名登录会自动沿用。若出现设备码，请完成授权。**正式任务核对角色成功后会继续进服建造**，请保持手机工作台在前台并留意进度。
+
+### 自动确认服务器规则
+
+ViaProxy、正版直连和获授权的离线私服默认勾选「自动确认服务器规则」。请提前阅读并同意目标服务器的规则。若不确定或不同意，请取消勾选。改变选项后需重新核对预览。
+
+勾选时，若服务器在进服配置阶段发送有效的原版 `code_of_conduct`，工作台会发送一次 `accept_code_of_conduct` 并继续连接。关闭选项后，遇到请求会停止。重复、格式异常或阶段不符的请求也会停止。单独测试登录不会连接服务器或接受规则。
+
+这项设置不控制 MCC。工作台不会点击自定义菜单、发送聊天确认指令或填写登录插件密码。要求转服、切换世界、强制资源包或打开交互窗口时仍会停止。
 
 ### 两种玩家建造方式
 
 - 玩家指令适合有相应权限的角色。需要执行权限、原版指令反馈和已加载的区块。先逐区块执行只读检查，再按计划发送指令，核对原版反馈。无法识别反馈时停止。玩家指令有长度限制，过大的 NBT 可能需要改用存档副本。成功条数指回执数量，不保证投影状态逐格一致。
-- 快捷栏放置使用角色现有材料，不需要管理端口。仅处理原地 4.5 格内可见的普通实心方块，有可点击的相邻支撑面且目标为空气。根据版本支持约 170 至 190 种简单方块，表在 restorer/packet_ids.py。请把材料放进快捷栏，避免背包里有附魔或自定义组件。需关闭实体和方块实体写入或使用不含这类数据的选区。不走路、不飞行、不自动传送、不拆除已有方块。地形遮挡、特殊背包、组件、地皮保护或服务端不同步都可能使任务中止。无法保护角色免受摔落、怪物或其他游戏伤害。
-- 不代替用户接受服务器规则。要求强制资源包、交互式登录插件、转服或额外模组握手的服务器可能无法使用。实体重复生成、红石、液体、重力与游戏更新仍需在备份中检查。
+- 快捷栏放置使用角色现有材料，不需要管理端口。仅处理原地 4.5 格内可见的普通实心方块，有可点击的相邻支撑面且目标为空气。根据版本支持173 至 188 种简单方块，详见 `restorer/packet_ids.py`。请把材料放进快捷栏，避免背包里有附魔或自定义组件。需关闭实体和方块实体写入或使用不含这类数据的选区。不走路、不飞行、不自动传送、不拆除已有方块。地形遮挡、特殊背包、组件、地皮保护或服务端不同步都可能使任务中止。无法保护角色免受摔落、怪物或其他游戏伤害。
+- 需要额外模组握手的服务器可能无法使用。实体重复生成、红石、液体、重力与游戏更新仍需在备份中检查。
 
 ## 微软直连配置（仅项目 Client ID 方式需要）
 
-1. 项目负责人访问 https://entra.microsoft.com/ ，使用有应用注册权限的 Microsoft Entra 目录。如果你已有学校或单位提供的目录，需要得到管理员许可。没有可用目录时可以了解 https://azure.microsoft.com/free/ 的免费开户条件。注册应用通常无需另付费，不需要部署虚拟机或付费服务器。账户条件、验证方式和费用以微软页面为准。
+1. 项目负责人访问 [Microsoft Entra 管理中心](https://entra.microsoft.com/)，使用有应用注册权限的目录。如果使用学校或单位提供的目录，请先取得管理员许可。
 2. 新注册应用 Restorer，选择支持个人 Microsoft 账户的类型。在身份验证高级设置中允许公共客户端流。此版本使用设备代码授权和 XboxLive.signin，无需创建客户端密钥，也无需回调服务器。
-3. 复制「应用程序（客户端）ID」。前往 https://aka.ms/mce-reviewappid 按实际情况提交 Java 游戏服务接口审核。项目网址、源码和隐私声明请填自己真实可访问的地址。不要声称已获批准。
-4. 获批后在「玩家进服」填写公开 ID，或在发布前将 restorer/account.py 中的 APPLICATION_ID 设置为这个 ID，再重新编译。用户点「登录 Microsoft」，按提示使用微软官方页面完成验证。不要在聊天中发送密码、一次性验证码或令牌。
+3. 复制「应用程序（客户端）ID」。前往 [Minecraft 应用审核入口](https://aka.ms/mce-reviewappid) 按实际情况提交 Java 游戏服务接口审核。项目网址、源码和隐私声明请填自己真实可访问的地址。不要声称已获批准。
+4. 获批后在「玩家进服」填写公开 ID，或在发布前将 `restorer/account.py` 中的 `APPLICATION_ID` 设置为这个 ID，再重新编译。用户点「登录 Microsoft」，按提示使用微软官方页面完成验证。不要在聊天中发送密码、一次性验证码或令牌。
 5. 如果微软授权后 Minecraft 服务仍拒绝请求，请检查应用授权、Xbox 资料、家庭设置、Java 版许可及角色档案。使用「退出账号」移除本次应用会话。退出应用不会撤销微软账户中已授予的应用权限。
 
 ### 英文用途说明草稿
 
-Restorer is an independent tool for previewing user-provided Minecraft Java Edition structures and building them on worlds or servers where the user is authorized to do so. Players can sign in using their own Microsoft accounts through the public-client device authorization flow. Restorer uses Xbox and Minecraft services to obtain the Java profile and authenticate a short-lived multiplayer session. Its built-in headless connection uses ordinary player interactions or commands allowed by the server. The user reviews the destination and explicitly confirms the build before joining. Restorer does not collect Microsoft passwords, request refresh tokens, distribute Minecraft game files, or use other launchers' accounts. It stores session tokens in process memory and does not send them to the target game server. The app is not affiliated with Mojang or Microsoft.
+Restorer Studio lets users preview their own Minecraft Java Edition structures and build them in worlds or on servers where they have permission. The built-in Client ID option uses the public-client device authorization flow with the player's own Microsoft account. It contacts Xbox and Minecraft services to obtain the Java profile and authenticate a multiplayer session. This option keeps session tokens in process memory, does not request refresh tokens and never sends tokens to the target game server.
+
+Players can also choose ViaProxy, which handles its own authorization. After a successful ViaProxy login test, Restorer Studio saves one ViaProxy account profile locally for reuse across restarts. Players can delete this profile by signing out. The user reviews the destination and confirms each build before joining. The built-in connection can acknowledge the server's standard code of conduct if that option is enabled. Builds use ordinary player interactions or commands allowed by the server. Restorer Studio does not collect Microsoft passwords, distribute game files or import accounts from other launchers. The app is not affiliated with Mojang or Microsoft.
 
 ## 验证范围
 
-当前兼容范围见 [Universal 说明](UNIVERSAL.md)。
+本版离线回归测试使用模拟控制台输出、本机子进程和回环端口，覆盖延迟返回、角色不符、换码、取消和单独登录测试。真实微软账号授权、手机后台限制及目标服务器权限仍需在相应设备和账号上验证。协议与平台兼容范围见 [Universal 说明](UNIVERSAL.md)。
