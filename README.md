@@ -33,7 +33,7 @@
 <details>
 <summary>从旧版 Android 迁移</summary>
 
-0.1.0 使用独立包名 `io.litematica.restorer.studio.mobile`，可与此前的 1.3.0 独立版并存。请先从旧版导出需要的投影。新应用需要重新登录。使用实时采集时，请先移除旧的 JVM 配对参数，再为新应用配置一次。
+0.1.0 使用独立包名 `io.litematica.restorer.studio.mobile`，可与其他包名的旧版并存。请先从旧版导出需要的投影。新应用需要重新登录。使用实时采集时，请先移除旧的 JVM 配对参数，再为新应用配置一次。
 
 </details>
 

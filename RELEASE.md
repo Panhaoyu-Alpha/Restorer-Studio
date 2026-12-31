@@ -12,7 +12,7 @@
 | Repository secret | `RESTORER_SIGNING_PASSWORD` | 签名库密码 |
 | Repository variable | `RESTORER_SIGNING_CERT_SHA256` | 现有官方 APK 的证书 SHA-256，64 位十六进制，不含冒号 |
 
-可在 Android SDK 的 build-tools 中运行 `apksigner verify --print-certs 已发布的.apk` 查看证书摘要。密钥与密码须通过 GitHub Secrets 提交，禁止放进提交、源码 ZIP、日志或聊天消息。另在个人安全存储中保留加密备份。不要删除原密钥。
+当前 0.1.0 原交付 APK 的证书 SHA-256 已记录在 [VALIDATION.md](VALIDATION.md)，可作为现有签名基线核验。可在 Android SDK 的 build-tools 中运行 `apksigner verify --print-certs 已发布的.apk` 查看证书摘要。密钥与密码须通过 GitHub Secrets 提交，禁止放进提交、源码 ZIP、日志或聊天消息。另在个人安全存储中保留加密备份。不要删除原密钥。
 
 正式构建会检查密钥存在且匹配指定证书，失败时不会退回临时签名。手动验证不读正式签名，仍使用每次生成的测试证书；不要用测试包覆盖正式版。
 

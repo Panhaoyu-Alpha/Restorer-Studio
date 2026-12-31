@@ -1,4 +1,4 @@
-"""1.0.0 regression coverage. All endpoints and account prompts are synthetic."""
+"""Universal regression coverage. All endpoints and account prompts are synthetic."""
 import contextlib
 import io
 import json
