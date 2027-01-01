@@ -168,7 +168,7 @@ final class LauncherAccess {
                     if(!Shizuku.pingBinder()||Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED)
                         throw new SecurityException();
                     args=new Shizuku.UserServiceArgs(new ComponentName(host,WorldService.class))
-                        .processNameSuffix("world_reader").daemon(false).debuggable(false).version(1301);
+                        .processNameSuffix("world_reader").daemon(false).debuggable(false).version(1302);
                     Shizuku.bindUserService(args,this);
                 }catch(Exception|LinkageError unavailable){ready.countDown();}
             });

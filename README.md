@@ -3,7 +3,7 @@
 <p align="center"><strong>把 Minecraft Java 版的建筑存成投影，改好图纸，再带到下一个世界。</strong></p>
 
 <p align="center">
-  <img alt="文档适用版本 0.1.0" src="https://img.shields.io/badge/Studio-0.1.0-23695D?style=flat-square">
+  <img alt="文档适用版本 0.2.0" src="https://img.shields.io/badge/Studio-0.2.0-23695D?style=flat-square">
   <img alt="支持 Android、Windows 和 Linux" src="https://img.shields.io/badge/Android%20%C2%B7%20Windows%20%C2%B7%20Linux-263A40?style=flat-square">
 </p>
 
@@ -20,7 +20,7 @@
 
 ## 安装
 
-在 [Releases](https://github.com/Sys-SetupWin11/Restorer-Studio/releases) 中选择对应系统的附件。下表列出 **0.1.0** 的文件名。各版本的安装包名称和功能可能不同，请以对应的发布说明为准。
+在 [Releases](https://github.com/Sys-SetupWin11/Restorer-Studio/releases) 中选择对应系统的附件。下表列出 **0.2.0** 的标准文件名。可用平台以发行页实际附件为准。Android 正式包需通过原签名校验。
 
 | 平台 | 安装包 | 启动方式 |
 | --- | --- | --- |
@@ -33,7 +33,7 @@
 <details>
 <summary>从旧版 Android 迁移</summary>
 
-0.1.0 使用独立包名 `io.litematica.restorer.studio.mobile`，可与其他包名的旧版并存。请先从旧版导出需要的投影。新应用需要重新登录。使用实时采集时，请先移除旧的 JVM 配对参数，再为新应用配置一次。
+自 0.1.0 起使用包名 `io.litematica.restorer.studio.mobile`，可与其他包名的旧版并存。请先从旧版导出需要的投影。新应用需要重新登录。使用实时采集时，请先移除旧的 JVM 配对参数，再为新应用配置一次。
 
 </details>
 
@@ -41,7 +41,7 @@
 
 在编辑器打开 [施工手册](FIELDBOOK.md)，可以按层或区块拆分任务，查找方块坐标，检查悬空沙砾和含水方块，或导出不带库存的选区副本。备料清单可跨项目导入库存，估算缺料要用多少潜影盒。选区编辑增加了阶梯、穹顶、双色铺装等九种造型。
 
-Android 工作台分为五个页面。主界面可继续本次编辑、打开启动器采集或进入玩家登录。此分支保留现有应用 ID 和应用名，测试包使用临时证书，请参阅 [安装注意事项](android/CI.md)。
+Android 工作台分为五个页面。主界面可继续本次编辑、打开启动器采集或进入玩家登录。本版保留现有应用 ID 和应用名，测试包使用临时证书，请参阅 [安装注意事项](android/CI.md)。
 
 ## 快速上手
 

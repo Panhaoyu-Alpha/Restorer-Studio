@@ -1,6 +1,6 @@
 # Restorer Studio · 组件
 
-内部版本为 0.1.0，Android versionCode 为 1301。三端发行包与自行构建的文件名见 [Universal 说明](UNIVERSAL.md)。
+内部版本为 0.2.0，Android versionCode 为 1302。三端发行包与自行构建的文件名见 [Universal 说明](UNIVERSAL.md)。
 
 Python 单文件版包含应用源码、前端资源、示例和原项目提供的未配对 Agent。需要系统 Python 3.11 以上，未携带 Python、Java、Android 运行时或第三方登录程序。
 

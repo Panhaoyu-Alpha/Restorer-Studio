@@ -2,7 +2,7 @@
 
 仓库默认分支包含 `.github/workflows/android.yml` 后，有写入权限的成员可以在 GitHub 的 **Actions → Android · Test APK → Run workflow** 选择可信分支并启动。普通提交和拉取请求不会触发构建。流程只请求仓库内容读取权限，无需填写密钥。
 
-通过检查后，在本次运行的 **Artifacts** 下载 `Restorer-Studio-0.1.0-debug` 并解压。产物只含 APK，保留 3 天。可使用检查步骤末尾的 SHA-256 核对文件。
+通过检查后，在本次运行的 **Artifacts** 下载 `Restorer-Studio-0.2.0-debug` 并解压。产物只含 APK，保留 3 天。可使用检查步骤末尾的 SHA-256 核对文件。
 
 **每次都使用新的临时签名。** 同包名下，Android 会拒绝用不同证书覆盖已安装版本。建议在单独的测试设备上安装。卸载旧应用会清除其私有数据及启动器配对，先导出项目并妥善备份。需要持续升级时，按 [Android 构建说明](README.md) 在本地保管并使用固定签名。
 

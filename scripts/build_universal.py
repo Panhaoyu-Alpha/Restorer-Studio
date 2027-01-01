@@ -127,7 +127,7 @@ def build():
                 runtime(tag,path/'java25')
                 python_runtime(win,arch,path)
             app(path)
-        for f in ('README.md','功能介绍.md','GUIDE.md','COMPONENTS.md','PLAYER.md','UNIVERSAL.md'):
+        for f in ('README.md','功能介绍.md','FIELDBOOK.md','GUIDE.md','COMPONENTS.md','PLAYER.md','UNIVERSAL.md'):
             if (ROOT/f).exists():shutil.copy2(ROOT/f,root/f)
         shutil.copy2(ROOT/'scripts/universal.json',root)
         if opts.pack:

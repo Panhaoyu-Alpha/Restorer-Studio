@@ -1,6 +1,6 @@
 # Restorer Studio · Android Universal
 
-在 Android 8.0 及以上设备安装 `Restorer-Studio-Android.apk`，打开「Restorer Studio」。应用 ID 为 `io.litematica.restorer.studio.mobile`，内部版本为 0.1.0（1301）。APK 包含 arm64-v8a、armeabi-v7a、x86_64、x86 四种 ABI。本分支保持应用 ID 和名称不变。若测试包使用临时签名，它不能覆盖其他签名的同包名应用，也无法与其并存。请在独立设备上测试。自行构建可参阅[手动测试包流程](CI.md)和[本地构建方法](#源码构建)。
+在 Android 8.0 及以上设备安装 `Restorer-Studio-Android.apk`，打开「Restorer Studio」。应用 ID 为 `io.litematica.restorer.studio.mobile`，内部版本为 0.2.0（1302）。APK 包含 arm64-v8a、armeabi-v7a、x86_64、x86 四种 ABI。本版保持应用 ID 和名称不变。若测试包使用临时签名，它不能覆盖其他签名的同包名应用，也无法与其并存。请在独立设备上测试。自行构建可参阅[手动测试包流程](CI.md)和[本地构建方法](#源码构建)。
 
 工作台沿用原生 Activity 和本机 WebView，按 Material 3 组织页面、操作、颜色与触控反馈。工作台、AI 设计、采集、编辑、建造各自显示，切换时保留本次操作。顶栏返回箭头可回工作台。系统返回键先关闭弹窗，再回工作台。Android 12 及以上可在个性化中取用当前系统壁纸强调色，保存后使用取色当时的值。
 
@@ -154,7 +154,7 @@ python3 android/check.py "${ANDROID_CACHE:-android/cache}"
 
 构建器校验 `dependencies.json` 和 `runtime.json` 中的依赖摘要，编译 Android Java、原生入口及 Agent 核心。采集适配层来自原项目的 `restorer/data/restorer-agent.jar`。首次下载包括 Android SDK Platform 35、Build Tools 35、ECJ、Chaquopy 17、CPython 3.11、Shizuku API 13.1.5 和四套 Termux 组件。需要可访问上游的网络及足够磁盘空间。如遇旧版组件下架，请参见 [依赖排查说明](CI.md)。
 
-默认输出为 `android/cache/Restorer-0.1.0-Universal.apk`。可用 `ANDROID_CACHE` 更改构建缓存路径，另用 `RESTORER_RUNTIME` 指定运行时缓存。构建器运行 apksigner 验证签名并检查包内资源。`android/check.py` 从生成的 APK 加载代码和 JAR，测试两路模拟 JVM，不能替代在真实设备安装和登录。
+默认输出为 `android/cache/Restorer-0.2.0-Universal.apk`。可用 `ANDROID_CACHE` 更改构建缓存路径，另用 `RESTORER_RUNTIME` 指定运行时缓存。构建器运行 apksigner 验证签名并检查包内资源。`android/check.py` 从生成的 APK 加载代码和 JAR，测试两路模拟 JVM，不能替代在真实设备安装和登录。
 
 安装更新时需使用原签名。自行签名的包无法直接覆盖其他证书签名的版本。若考虑卸载，先备份项目，移除启动器的旧配对参数。卸载会清除应用的私有文件和配对信息。
 
@@ -163,9 +163,9 @@ python3 android/check.py "${ANDROID_CACHE:-android/cache}"
 构建后保留同一构建目录，在项目根目录运行以下命令。依赖按 `android/tests/dependencies.json` 中的 SHA-256 校验并缓存。测试加载 APK 资源并暂停 Python 工作线程。每种系统版本都覆盖深色和浅色启动、用户保存的相反主题及窗口重建。完整的 WebView 页面和本机服务仍需在安装 APK 后联调。
 
 ```sh
-python android/tests/check_launch.py "${ANDROID_CACHE:-android/cache}/Restorer-0.1.0-Universal.apk"
-python android/tests/check_capture.py "${ANDROID_CACHE:-android/cache}/Restorer-0.1.0-Universal.apk"
+python android/tests/check_launch.py "${ANDROID_CACHE:-android/cache}/Restorer-0.2.0-Universal.apk"
+python android/tests/check_capture.py "${ANDROID_CACHE:-android/cache}/Restorer-0.2.0-Universal.apk"
 python -m unittest tests.test_mobile_snapshot
-python android/tests/check_browser.py "${ANDROID_CACHE:-android/cache}/Restorer-0.1.0-Universal.apk"
-python android/tests/check_browser.py "${ANDROID_CACHE:-android/cache}/Restorer-0.1.0-Universal.apk" --firefox
+python android/tests/check_browser.py "${ANDROID_CACHE:-android/cache}/Restorer-0.2.0-Universal.apk"
+python android/tests/check_browser.py "${ANDROID_CACHE:-android/cache}/Restorer-0.2.0-Universal.apk" --firefox
 ```

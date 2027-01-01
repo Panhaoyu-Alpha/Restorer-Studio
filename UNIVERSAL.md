@@ -1,6 +1,6 @@
 # Restorer Studio · Universal 发行与构建
 
-三个平台的发行文件均包含所需的 Python 和 Java 运行时。内部版本为 0.1.0，应用名称为 Restorer Studio。其他安装方式见 [README](README.md#安装)。
+三个平台的发行文件均包含所需的 Python 和 Java 运行时。内部版本为 0.2.0，应用名称为 Restorer Studio。其他安装方式见 [README](README.md#安装)。
 
 ## 运行
 
@@ -54,9 +54,9 @@ ViaProxy、正版直连和获授权的离线私服默认勾选「自动确认服
 
 | 平台 | 构建器输出 |
 |---|---|
-| Android | `Restorer-0.1.0-Universal.apk` |
-| Windows | `Restorer-0.1.0-Windows-Universal.zip` |
-| Linux | `Restorer-0.1.0-Linux-Universal.tar.gz` |
+| Android | `Restorer-0.2.0-Universal.apk` |
+| Windows | `Restorer-0.2.0-Windows-Universal.zip` |
+| Linux | `Restorer-0.2.0-Linux-Universal.tar.gz` |
 
 桌面版在 Linux 上使用 Python 3.12、Zig 0.13、curl、tar、zip。执行 `python scripts/build_universal.py ../release --pack`。工具按 scripts/universal.json 校验所需文件，默认使用固定版本的主机 JDK，也可传入 `--jdk` 和 `--zig`。在源码目录执行 `python scripts/verify_universal.py ../release/windows ../release/linux`。Android 完整构建见 android/README.md。Android 运行时基于固定的依赖清单完整构建。请使用自己的签名密钥。请勿把凭据、密钥或构建缓存放进源码包。
 

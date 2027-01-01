@@ -21,6 +21,7 @@ def architecture(path, win, arm):
         if value!=expected:raise ValueError(f"Wrong architecture {path} {value}")
 
 def verify(folder):
+    assert (folder/'FIELDBOOK.md').read_bytes() == (ROOT/'FIELDBOOK.md').read_bytes()
     win=(folder/'Restorer.exe').is_file()
     if win:
         assert (folder/'start.cmd').is_file()
