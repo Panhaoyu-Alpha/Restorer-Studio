@@ -18,3 +18,16 @@
 ## 正式发行
 
 三端发布和长期证书配置见 [RELEASE.md](../RELEASE.md)。测试工作流仍使用临时证书，不会公开发布。
+
+## 施工手册回归
+
+本分支可在仓库根目录执行下列补充测试。设置 `CHROMIUM` 可指定本机 Chromium。最后两条命令从当前 APK 提取页面，运行时连接当前源码的本机服务，使用模拟 Android 桥接。
+
+```bash
+python -m unittest -v tests.test_fieldbook
+python -m tests.fieldbook_ui
+apk="${ANDROID_CACHE:-android/cache}/Restorer-$(python scripts/release_version.py)-Universal.apk"
+tmp=$(mktemp -d)
+unzip -q "$apk" 'assets/studio/static/*' -d "$tmp"
+python -m tests.fieldbook_ui --static "$tmp/assets/studio/static"
+```

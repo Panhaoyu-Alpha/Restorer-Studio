@@ -370,7 +370,7 @@
     }
   }
   el("source-action").onclick=()=>{
-    if(schematic)$("placement-section").scrollIntoView();
+    if(schematic) {if(window.studioNavigate) window.studioNavigate("placement-section"); else $("placement-section").scrollIntoView();}
     else{$("file-input").dataset.from="site";$("file-input").click()}
   };
   function renderChoices(key,selected){
@@ -508,6 +508,7 @@
   if(shortcut)shortcut.onclick=event=>{
     event.preventDefault();
     if(running){document.querySelector(".md-nav a[href='#site']").click();return}
+    window.studioNavigate?.("site");
     choose("player");
     const target=el("identity").value==="via"?el("role"):el("identity");
     target.scrollIntoView({block:"center"});

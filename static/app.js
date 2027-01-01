@@ -180,8 +180,10 @@ function showSchematic(summary) {
 function invalidatePlan() {
   if (lastBuildState === "running" || lastBuildState === "paused") return;
   if (plan) $("confirm-build").checked = false;
+  window.resetBook?.();
   plan = null;
   planId = "";
+  window.refreshHome?.();
   window.siteUpdate?.();
   $("plan-section").classList.add("hidden");
   refreshButtons();
@@ -240,6 +242,7 @@ function showPlan(quiet = false, keepView = false) {
   serverPlanId=planId;
   $("plan-ready-badge").textContent=plan.undo ? "已编辑 · 可撤销 " + plan.undo + " 步" : "预演就绪";
   studioPlan(keepView);
+  window.refreshHome?.();
   $("plan-blocks").textContent = number(plan.block_count);
   $("plan-commands").textContent = number(plan.command_count);
   $("plan-command-types").textContent =
@@ -264,6 +267,7 @@ function showPlan(quiet = false, keepView = false) {
   refreshButtons();
   schedulePreview();
   if (quiet === true) return;
+  if (window.studioNavigate) return window.studioNavigate("plan-section");
   setTimeout(
     () =>
       $("plan-section").scrollIntoView({ behavior: "smooth", block: "start" }),
@@ -275,6 +279,7 @@ const stocks = new Map();
 const stockKey = "studio.stock.v1";
 function openStockList(sourceId) {
   stocks.clear();
+  $("waste").value="0";
   $("material-search").value = "";
   $("only-needed").checked = false;
   try {
@@ -310,6 +315,7 @@ function stockTotals() {
   $("stock-progress").max = total || 1;
   $("stock-progress").value = total-missing;
   $("stock-reset").disabled = !stocks.size;
+  window.updatePacking?.();
 }
 function renderMaterials(limit = 80) {
   const query = $("material-search").value.trim().toLowerCase();
@@ -318,6 +324,8 @@ function renderMaterials(limit = 80) {
   stockTotals();
   const items = plan.materials.filter(item =>
     item.name.toLowerCase().includes(query) && (!only || stockLine(item).missing));
+  if ($("stock-order").value === "missing") items.sort((a,b)=>stockLine(b).missing-stockLine(a).missing);
+  if ($("stock-order").value === "id") items.sort((a,b)=>a.name.localeCompare(b.name));
   body.replaceChildren();
   if (!items.length) body.textContent = query ? "没有匹配的方块" : only ? "没有缺少的方块" : "没有非空气方块";
   for (const item of items.slice(0,limit)) {
@@ -363,7 +371,20 @@ function renderMaterials(limit = 80) {
     };
     input.onkeydown = e => { if (e.key === "Enter") input.blur(); };
     display();
-    desc.append(name,info);
+    const ready = document.createElement("button");
+    ready.className = "stock-ready";
+    ready.textContent = "备齐";
+    ready.setAttribute("aria-label", "备齐 " + item.name);
+    ready.onclick = () => {
+      input.value = String(Math.max(item.count, +input.value));
+      input.oninput();
+      input.onchange();
+    };
+    const locate = document.createElement("button");
+    locate.className = "stock-ready";
+    locate.textContent = "定位";
+    locate.onclick = () => window.openBook("find",item.name);
+    desc.append(name,info,ready,locate);
     label.append("已备",input);
     row.append(desc,label);
     body.append(row);
@@ -764,7 +785,7 @@ document
   .querySelectorAll("[data-scroll]")
   .forEach((button) =>
     button.addEventListener("click", () =>
-      $(button.dataset.scroll).scrollIntoView({ behavior: "smooth" }),
+      window.studioNavigate ? window.studioNavigate(button.dataset.scroll) : $(button.dataset.scroll).scrollIntoView({ behavior: "smooth" }),
     ),
   );
 window.addEventListener("beforeunload", (event) => {
@@ -775,7 +796,7 @@ window.addEventListener("beforeunload", (event) => {
 });
 refreshButtons();
 
-$("quick-edit").onclick=()=>plan?$("plan-section").scrollIntoView():busy($("quick-edit"),makePlan);
+$("quick-edit").onclick=()=>plan?(window.studioNavigate ? window.studioNavigate("plan-section") : $("plan-section").scrollIntoView()):busy($("quick-edit"),makePlan);
 window.addEventListener("DOMContentLoaded", async()=>{
   if(document.body.dataset.resume!=="yes")return;
   loadingDocument=true;

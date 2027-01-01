@@ -24,10 +24,14 @@ async ([schematicBytes,worldBytes]) => {
     node(id).dispatchEvent(new Event("input",{bubbles:true}));
   };
   if(node("mobile-login")){
-    node("mobile-login").click();
+    window.studioNavigate("scan-section");
     check(visible("scan-path"),"local backup path is available");
     check(!visible("execute-section"),"no native launcher bridge");
-  }else node("site-player").click();
+    node("mobile-login").click();
+  }else {
+    window.studioNavigate?.("site");
+    node("site-player").click();
+  }
   check(!node("site-probe").disabled && !node("site-host").value,"login without a host");
   set("site-role","Builder");
   node("site-probe").click();

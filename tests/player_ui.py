@@ -10,6 +10,11 @@ from restorer.web import make_server
 from tests.workflow_ui import check_workflow
 
 
+def visit(page, android, destination):
+    if android:
+        page.click(f'.md-nav a[href="#{destination}"]')
+
+
 def check_page(browser, url, width, offline, android):
     page = browser.new_page(viewport={"width": width, "height": 840}, color_scheme="dark" if offline else "light")
     errors = []
@@ -22,6 +27,7 @@ def check_page(browser, url, width, offline, android):
     if offline:
         page.route("**/api/site/versions", lambda route: route.abort())
     page.goto(url)
+    visit(page, android, "site")
     page.click("#site-player")
     box = page.locator("#site-version")
 
@@ -60,8 +66,12 @@ def check_page(browser, url, width, offline, android):
     box.select_option("26.2-snapshot-4")
     assert page.input_value("#site-identity") == "local"
     if offline:
+        visit(page, android, "source-section")
         with page.expect_response("**/api/demo"):
             page.click("#demo")
+        if android:
+            page.wait_for_selector("#book-open")
+            visit(page, android, "site")
         page.fill("#site-host", "127.0.0.1")
         page.fill("#site-nickname", "Builder")
         page.check("#site-authorized")
@@ -110,7 +120,9 @@ def check_editor(browser, url, android):
     assert page.inner_text("#model-info").startswith("90°")
     page.select_option("#rotation", "90")
     assert page.input_value("#rotation") == "0" and prompts
+    visit(page, android, "source-section")
     page.click("#demo")
+    visit(page, android, "plan-section")
     assert len(prompts) == 2 and not page.is_disabled("#undo")
     page.fill("#material-search","stone")
     item = page.locator('#material-list input[aria-label="minecraft:stone 已备数量"]')
@@ -120,6 +132,8 @@ def check_editor(browser, url, android):
     assert "13 组 + 4" in page.inner_text("#material-list")
     assert page.locator("#materials").evaluate("n => n.scrollWidth<=n.clientWidth+1")
     page.reload()
+    page.wait_for_selector("#undo:enabled", state="attached")
+    visit(page, android, "plan-section")
     page.wait_for_selector("#undo:enabled")
     assert page.is_disabled("#site-start")
     assert item.input_value()=="10" and page.input_value("#stack-size")=="16"
@@ -135,9 +149,11 @@ def check_editor(browser, url, android):
     item.fill("222")
     item.press("Enter")
     assert item.count() == 0
+    visit(page, android, "site")
     page.click("#site-player")
     page.select_option("#site-version","26.3")
     assert page.locator('#site-identity option[value="mcc"]').evaluate("el => el.disabled") == android
+    visit(page, android, "ai")
     page.click("#ai-example")
     page.wait_for_selector("#ai-adopt:enabled")
     page.route("**/api/design", lambda r:r.fulfill(json={"models":[f"model-{i}" for i in range(10)]}))
@@ -175,6 +191,7 @@ def check_device_codes(browser, url, android):
         route.fulfill(json=state)
     page.route("**/api/site", response)
     page.goto(url)
+    visit(page, android, "site")
     page.wait_for_selector("#site-device-panel:visible")
     assert page.evaluate("window.testCopies") == []
     assert page.inner_text("#site-device")=="EXAMPLE1"

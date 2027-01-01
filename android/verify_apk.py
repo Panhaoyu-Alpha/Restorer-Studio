@@ -25,7 +25,7 @@ def verify(path, staging=None):
         require(z, AGENT, APP, "classes.dex", "AndroidManifest.xml", "assets/Shizuku-LICENSE.txt",
                 "assets/chaquopy/build.json", "assets/chaquopy/bootstrap.imy",
                 *("assets/studio/static/" + n for n in
-                  ("index.html", "android-recovery.html", "appearance.css", "appearance.js", "app.js", "studio.js", "deploy.js", "impact.js", "design.js",
+                  ("index.html", "android-recovery.html", "appearance.css", "appearance.js", "app.js", "studio.js", "fieldbook.js", "fieldbook.css", "deploy.js", "impact.js", "design.js",
                    "capture.js", "style.css", "via_helper.py", "island.json", "island.litematic")))
         for name, marker in (("capture.js", b'md-nav'), ("capture.js", b'launcherReply'), ("capture.js", b'pairSaved'), ("style.css", b'--md-window'),
                              ("deploy.js", b'test_via'), ("deploy.js", b'logout_via'),
@@ -58,7 +58,7 @@ def verify(path, staging=None):
                and n != AGENT for n in z.namelist()):
             raise ValueError("Unexpected private workbench data in APK")
         with ZipFile(BytesIO(z.read(APP))) as app:
-            require(app, "mobile.py", "restorer/web.py", "restorer/capture.py",
+            require(app, "mobile.py", "restorer/web.py", "restorer/fieldbook.py", "restorer/capture.py",
                     "restorer/deploy.py", "restorer/design.py", "restorer/impact.py",
                     "restorer/via_helper.py", "restorer/via.py", "restorer/via_store.py")
             if app.testzip():

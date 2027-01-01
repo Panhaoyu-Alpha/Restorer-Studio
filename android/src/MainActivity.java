@@ -71,7 +71,9 @@ public final class MainActivity extends Activity {
             root.setBackgroundColor(Color.rgb(21,27,32));
             notice.setTextColor(Color.rgb(224,234,230));
         }
-        notice.setPadding(32,32,32,32);
+        notice.setPadding(dp(24),dp(24),dp(24),dp(24));
+        notice.setLineSpacing(dp(3),1);
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(notice);
         setContentView(root);
         // runOnUiThread executes inline during onCreate. Wait for the attached
@@ -82,6 +84,13 @@ public final class MainActivity extends Activity {
     private void startStudio(){
         if(isDestroyed()||isFinishing())return;
         notice.setText(getApplicationInfo().loadLabel(getPackageManager())+"\n\n正在启动本地工作台…");
+        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(true);
+        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(
+                darkAtStart()?0xff91d5bd:0xff17694e));
+        FrameLayout.LayoutParams bar=new FrameLayout.LayoutParams(dp(176),dp(4),Gravity.CENTER);
+        bar.topMargin=dp(68);
+        root.addView(progress,bar);
         worker.execute(()->{
             try{
                 String[] boot=bootStudio();
@@ -504,6 +513,12 @@ public final class MainActivity extends Activity {
             try{startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS,Uri.parse("package:"+getPackageName())));}
             catch(Exception e){try{startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}catch(Exception ignored){message("请手动打开使用情况访问权限");}}
         });}
+        @JavascriptInterface public String systemAccent(){
+            if(Build.VERSION.SDK_INT<31)return "";
+            try{
+                return String.format(Locale.ROOT,"#%06x",getColor(android.R.color.system_accent1_600)&0xffffff);
+            }catch(android.content.res.Resources.NotFoundException e){return "";}
+        }
         // Android's loopback port changes on each cold start, so origin-scoped
         // Web Storage cannot reliably preserve these non-secret settings.
         private boolean allowedPreference(String key){

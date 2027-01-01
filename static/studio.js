@@ -28,7 +28,8 @@ const shades = {
   glass: "#9bdee9",
   grass_block: "#86ba60",
 };
-let markers = [],
+let focusCell = null,
+  markers = [],
   model = [],
   hits = [],
   turn = 0,
@@ -114,6 +115,16 @@ function paint(canvas, cells, angle = 0, scale = 1, offset = [0, 0]) {
   }
   for (const { x, y, c } of dots) {
     ctx.beginPath();
+    if (c[4] === "focus") {
+      ctx.arc(x, y, 23, 0, 2 * Math.PI);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 13;
+      ctx.stroke();
+      ctx.strokeStyle = "#c22f52";
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      continue;
+    }
     ctx.arc(x, y, 10, 0, 2 * Math.PI);
     ctx.fillStyle = c[4] === "tile" ? "#e79420" : "#8555c7";
     ctx.fill();
@@ -141,6 +152,8 @@ function render() {
           ? c[1] <= y
           : c[1] === y),
   );
+  if (focusCell && mode==="one" && focusCell[1]===y)
+    visible.push([...focusCell,"","focus"]);
   hits = paint($("model"), visible, turn, zoom, pan);
   $("model-info").textContent =
     turn * 90 +
@@ -164,6 +177,8 @@ function selectBox(layer = false) {
 }
 function studioPlan(keepView) {
   const layer=+$("cut").value;
+  focusCell=null;
+  window.resetBook?.();
   pick="";
   pointers.clear();
   cancelAnimationFrame(frame);
@@ -212,7 +227,9 @@ function changeFields() {
   for (const [id, actions] of Object.entries({
     mask: ["replace"],
     direction: ["orient"],
-    block: ["line", "replace", "fill", "walls", "shell", "ball", "cylinder"],
+    "accent-block": ["checker", "bands"],
+    spacing: ["checker", "bands", "pillars"],
+    block: ["checker","bands","frame","stairs","pillars","gable","dome","tube","globe","line", "replace", "fill", "walls", "shell", "ball", "cylinder"],
     delta: ["move", "copy", "stack"],
     times: ["stack"],
   })) {
@@ -230,6 +247,8 @@ async function apply(op) {
     fields.direction = $("direction").value;
     fields.times = +$("times").value;
     fields.mask = $("mask").value;
+    fields.accent = $("accent-block").value;
+    fields.spacing = +$("spacing").value;
     fields.block = $("block").value;
   }
   const id = planId,
@@ -265,6 +284,7 @@ $("turnR").onclick = () => {
   render();
 };
 $("reset").onclick = () => {
+  focusCell = null;
   turn = 0;
   pan = [0, 0];
   zoom = 1;
@@ -331,6 +351,7 @@ view.onpointerup = (e) => {
         Math.abs(y - p.y - 0.5 * p.s) + 0.5 * Math.abs(x - p.x) <= p.s,
     );
   if (!hit) return;
+  if (focusCell) { focusCell=null; render(); }
   const xyz = hit.c.slice(0, 3).join(" ");
   if (pick) {
     const axes = $("lock").value;
@@ -374,6 +395,7 @@ view.onpointerup = (e) => {
   $("model-info").textContent = xyz + " · " + hit.c[3];
 };
 function syncLayer() {
+  if (focusCell && focusCell[1] !== +$("cut").value) focusCell = null;
   $("layer-slider").value = $("cut").value;
   schedulePreview();
   render();

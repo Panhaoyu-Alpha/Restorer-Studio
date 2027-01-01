@@ -7,6 +7,7 @@ from math import prod, floor
 import re
 import uuid
 
+from . import fieldbook
 from .agent_executor import AgentExecutor
 from .contents import shifted, tile_at, inspect
 from .planner import plan_commands, create_plan, PlacementConfig
@@ -102,6 +103,18 @@ def edit(plan, req):
             if key in props and props[key] not in ("up", "down"):
                 props[key] = direction
                 out[p] = BlockState(v.name, tuple(sorted(props.items())))
+    elif op in fieldbook.PATTERNS:
+        spacing = req.get("spacing", 1)
+        if type(spacing) != int or not 1 <= spacing <= 256:
+            raise ValueError("间距需为 1 至 256 的整数")
+        if op == "stairs" and hi[1] - lo[1] > hi[0] - lo[0]:
+            raise ValueError("台阶的 X 跨度不能小于高度")
+        main = state_of(req.get("block"))
+        accent = state_of(req.get("accent")) if op in ("checker", "bands") else main
+        for p in cells(lo, hi):
+            index = fieldbook.pattern(op, p, lo, hi, spacing)
+            if index:
+                out[p] = main if index == 1 else accent
     elif op == "line":
         a, b = point(req["a"]), point(req["b"])
         length = max(abs(x - y) for x, y in zip(a, b))
@@ -278,6 +291,13 @@ def studio(app, req):
         plan = app.plan
         if plan is None or req.get("id") != app.plan_id:
             raise ValueError("预演已过期，请重新生成")
+        if op in ("report", "selection"):
+            lo, hi = bounds(req)
+            if op == "report":
+                return fieldbook.report(plan, app.history[-1] if app.history else None, req, lo, hi)
+            partial = app.schematic.name == "Studio Visible (Partial)"
+            return fieldbook.export_box(plan, lo, hi, app.schematic.data_version,
+                app.schematic.name if partial else "Studio Selection", req.get("bare") is True)
         if op == "structure":
             return structure(plan, app.schematic.data_version)
         if op == "inspect":

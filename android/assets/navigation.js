@@ -7,7 +7,11 @@
   window.handleStudioBack = () => {
     if (window.closeAppearance?.()) return true;
     const dialog = document.querySelector("dialog[open]");
-    if (!dialog) return false;
+    if (!dialog) {
+      if (selected === 0 && scrollY < 8) return false;
+      navigate("source-section");
+      return true;
+    }
     if (dialog.requestClose) dialog.requestClose();
     else dialog.close();
     return true;
@@ -17,8 +21,10 @@
   const caption = document.createElement("span");
   caption.textContent = appearanceButton.getAttribute("aria-label");
   appearanceButton.replaceChildren(appearanceButton.querySelector("svg"), caption);
-  const intro = document.querySelector(".hero .welcome p");
-  intro.replaceChildren("先预览、编辑方块，", document.createElement("wbr"), "再还原到世界中。");
+  document.querySelector(".hero .welcome p").textContent = "预览、编辑与还原";
+  $("choose").textContent = "导入投影";
+  document.querySelector(".welcome h2").textContent = "打开建筑";
+  document.querySelector(".welcome small").textContent = ".litematic 或 .nbt  ·  最大 256 MiB";
 
   // The Android picker replaces the desktop drag-and-drop action.
   const zone = $("drop-zone");
@@ -34,7 +40,7 @@
     ["site", "建造", "M3 7 12 2l9 5-9 5ZM3 7v10l9 5 9-5V7M12 12v10"]
   ];
   const sections = [
-    ["source-section", 0], ["ai", 1], ["phone", 2], ["scan-section", 2],
+    ["source-section", 0], ["source-card", 0], ["ai", 1], ["phone", 2], ["scan-section", 2],
     ["placement-section", 3], ["plan-section", 3], ["site", 4], ["execute-section", 4]
   ].map(([id, index]) => [$(id), index]).filter(([node]) => node);
   const bar = document.createElement("nav");
@@ -42,31 +48,144 @@
   bar.setAttribute("aria-label", "主要功能");
   document.querySelector(".steps").setAttribute("aria-label", "快捷入口");
 
-  function taskTarget() {
-    const panel = ["site-device-panel", "site-authorization", "site-pair-panel"]
-      .map($).find(node => node?.getClientRects().length);
-    if (panel) return panel;
-    if (window.siteBusy?.() && $("site-task").getClientRects().length) return $("site-task");
-    if ($("site-recovery")?.getClientRects().length) return $("site-recovery");
-    return null;
+  // Each destination retains its DOM and handlers while off screen.
+  const main = document.querySelector("main");
+  const shortcuts = document.querySelector(".steps");
+  const editor = $("plan-section"), grid = editor.querySelector(".studio-grid");
+  // Keep the model and layer controls in reach before the long command summary.
+  const modelPanel = grid.querySelector(".viewport");
+  const quick = $("quick");
+  $("model").after(quick);
+  const overview = document.createElement("details");
+  overview.className = "tweaks md-overview";
+  overview.innerHTML = "<summary>指令统计与放置边界</summary>";
+  overview.append(editor.querySelector(".stat-grid"),editor.querySelector(".bounds-box"));
+  grid.after(overview);
+  grid.after($("manifest"));
+  grid.before($("plan-warnings"));
+  const jump = document.createElement("div");
+  jump.className = "md-jump";
+  for (const [name,node] of [["选区编辑",grid.querySelector("aside")],["物品与实体",$("manifest")],
+      ["放置设置",$("placement-section")],["导出",editor.querySelector(".exports")]]) {
+    const link = document.createElement("button");
+    link.textContent = name;
+    link.onclick = () => node.scrollIntoView({block:"start"});
+    if(node===$("manifest")) {
+      const enabled=()=>link.hidden=node.hidden;
+      new MutationObserver(enabled).observe(node,{attributes:true,attributeFilter:["hidden"]});
+      enabled();
+    }
+    jump.append(link);
   }
-  function navigate(id) {
-    if (id === "source-section") {
-      window.scrollTo({top: 0, left: 0});
-    } else if (id === "plan-section" && !plan) {
-      $(schematic ? "placement-section" : "source-card").scrollIntoView();
-      toast(schematic ? "确认放置设置，再进入编辑器" : "先导入投影或采用 AI 方案");
-    } else if (id === "scan-section" && window.StudioPhone && $("phone") &&
-               !$("scan-source").value && !$("scan-game").value) {
-      $("phone").scrollIntoView();
-    } else if (id === "site") {
-      const task = taskTarget();
-      const fits = task && task.offsetHeight + (rail.matches ? 0 : bar.offsetHeight) < innerHeight;
-      (task || $(id)).scrollIntoView({block: fits ? "center" : "start"});
-    } else {
-      $(id).scrollIntoView();
+  modelPanel.append(jump);
+  const resumeSlot = document.createElement("div");
+  $("source-section").after(resumeSlot);
+  resumeSlot.className = "md-resume-slot";
+  const home = document.createElement("section");
+  home.className = "md-hub";
+  home.innerHTML = '<h2>快捷操作</h2>';
+  const icon = d => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
+  function action(id, path, title, note, go) {
+    const item = document.createElement("button");
+    item.id = id;
+    item.innerHTML = icon(path)+'<span><strong>'+title+'</strong><small>'+note+'</small></span>'+icon("m9 6 6 6-6 6");
+    item.onclick = go;
+    home.append(item);
+  }
+  action("md-resume","M3 5h7l2 3h9v12H3ZM7 14h10", "继续编辑", "", ()=>$("quick-edit").click());
+  action("md-scan",destinations[2][2],"从世界采集",window.StudioPhone?"FCL、ZL2 或存档副本":"读取存档或已连接的游戏",()=>navigate("scan-section"));
+  action("md-design",destinations[1][2],"AI 建筑设计","描述建筑，或试用离线样例",()=>navigate("ai"));
+  action("md-account","M4 20c0-9 16-9 16 0M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z",
+    "玩家登录","管理 ViaProxy 登录与角色",()=>{
+      navigate("site");
+      if(!window.siteBusy?.()) {
+        $("site-player").click();
+        $("site-identity").scrollIntoView({block:"center"});
+      }
+    });
+  $("source-card").after(home);
+  resumeSlot.append($("md-resume"));
+  sections.push([resumeSlot,0]);
+  sections.push([home,0],[main.querySelector(".limits"),4]);
+  function documentState() {
+    const loaded = !!schematic;
+    $("source-card").classList.toggle("md-away",!loaded || selected !== 0);
+    $("md-resume").hidden = !loaded;
+    if (loaded) {
+      $("md-resume").querySelector("small").textContent = schematic.name;
+      $("md-resume").querySelector("strong").textContent = plan ? "继续编辑" : "生成预演";
+    }
+    document.body.classList.toggle("md-loaded",loaded);
+  }
+  window.refreshHome = documentState;
+  function taskTarget() {
+    const active = id => {
+      const node=$(id);
+      return node && !node.closest("[hidden]") ? node : null;
+    };
+    return active("site-device-panel") || active("site-authorization") || active("site-pair-panel")
+      || (window.siteBusy?.() && active("site-task")) || active("site-recovery");
+  }
+  const back = document.createElement("button");
+  back.id = "md-back";
+  back.setAttribute("aria-label","返回工作台");
+  back.innerHTML = icon("M20 12H4m7-7-7 7 7 7");
+  back.onclick = ()=>navigate("source-section");
+  document.querySelector(".brand").prepend(back);
+  function show(index) {
+    if (index !== selected) {
+      selected = index;
+      sections.forEach(([node,owner])=>node.classList.toggle("md-away",owner!==index));
+      Array.from(bar.children).forEach((link,i)=>{
+        if (index===i) link.setAttribute("aria-current","page");
+        else link.removeAttribute("aria-current");
+      });
+      back.hidden = index===0;
+      document.body.dataset.tab=String(index);
+      documentState();
+      window.scrollTo({top:0,left:0,behavior:"instant"});
     }
   }
+  function navigate(id) {
+    if (id==="plan-section" && !plan) {
+      if (!schematic) {
+        show(0);
+        window.scrollTo(0,0);
+        toast("先导入投影，或打开灯塔示例");
+        return;
+      }
+      id="placement-section";
+    }
+    const target=$(id);
+    const found=sections.find(([node])=>node.contains(target));
+    if (!found) return;
+    show(found[1]);
+    if (id==="source-section") {
+      window.scrollTo({top:0,left:0,behavior:"instant"});
+    } else if (id==="scan-section" && $("phone")) {
+      window.scrollTo({top:0,left:0,behavior:"instant"});
+    } else if (id==="site") {
+      const task = taskTarget();
+      const fits = task && task.offsetHeight + (rail.matches ? 0 : bar.offsetHeight) < innerHeight;
+      (task || target).scrollIntoView({block: fits ? "center" : "start"});
+    } else {
+      target.scrollIntoView({block:"start"});
+    }
+    syncTask();
+  }
+  window.studioNavigate=navigate;
+  main.addEventListener("click",event=>{
+    const link=event.target.closest('a[href^="#"]');
+    if (!link) return;
+    event.preventDefault();
+    navigate(link.hash.slice(1));
+  });
+  shortcuts.addEventListener("click",event=>{
+    const link=event.target.closest("a");
+    if (!link) return;
+    event.preventDefault();
+    if (link.id!=="mobile-login") navigate(link.hash.slice(1));
+  });
   for (const [id, title, path] of destinations) {
     const link = document.createElement("a");
     link.href = "#" + id;
@@ -82,7 +201,7 @@
 
   const viewport = window.visualViewport;
   const rail = matchMedia("(min-width: 600px) and (min-height: 480px)");
-  let fullHeight = 0, priorWidth = 0, queued = false;
+  let fullHeight = 0, priorWidth = 0;
   const field = 'textarea,input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])';
   function fitWindow() {
     // WebView can report a layout viewport wider than the visible freeform
@@ -107,35 +226,19 @@
     root.style.setProperty("--md-reserve", reserve + "px");
     if (typing && !document.activeElement.closest("dialog")) {
       const box = document.activeElement.getBoundingClientRect();
-      const top = visible?.offsetTop || 0;
-      if (box.bottom > top + height - 8) {
-        window.scrollBy({top: box.bottom - top - height + 8, behavior: "instant"});
+      const top = (visible?.offsetTop || 0) + document.querySelector(".topbar").offsetHeight;
+      const bottom = (visible?.offsetTop || 0) + height;
+      if (box.bottom > bottom - 8) {
+        window.scrollBy({top: box.bottom - bottom + 8, behavior: "instant"});
       } else if (box.top < top + 8 && box.height <= height - 16) {
         window.scrollBy({top: box.top - top - 8, behavior: "instant"});
       }
     }
-    queueSelection();
+
   }
 
   let selected = -1;
-  function updateSelection() {
-    queued = false;
-    const threshold = Math.max(44, innerHeight * .28);
-    let index = 0;
-    for (const [section, owner] of sections) {
-      if (section.getClientRects().length && section.getBoundingClientRect().top <= threshold) index = owner;
-    }
-    if (index === selected) return;
-    if (selected >= 0) bar.children[selected].removeAttribute("aria-current");
-    bar.children[index].setAttribute("aria-current", "location");
-    selected = index;
-  }
-  function queueSelection() {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(updateSelection);
-  }
-
+  show(0);
   function syncTask() {
     const target = taskTarget(), link = bar.lastElementChild;
     link.classList.toggle("has-task", !!target);
@@ -152,16 +255,13 @@
     if ($(id)) observer.observe($(id), {attributes: true, attributeFilter: ["hidden"]});
   }
   if (window.ResizeObserver) {
-    const sizes = new ResizeObserver(queueSelection);
-    for (const [node] of sections) sizes.observe(node);
     new ResizeObserver(fitWindow).observe(bar);
   }
-  addEventListener("scroll", queueSelection, {passive: true});
   addEventListener("resize", fitWindow);
   viewport?.addEventListener("resize", fitWindow);
   document.addEventListener("focusin", fitWindow);
   document.addEventListener("focusout", () => requestAnimationFrame(fitWindow));
   fitWindow();
   syncTask();
-  updateSelection();
+
 })();

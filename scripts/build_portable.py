@@ -14,13 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 # Explicit allowlist. Never copy a user directory, local config or arbitrary Python files.
 MODULES = """
 __init__ account agent_bridge agent_executor appearance build_versions capture catalog
-contents deploy design impact java_remote mcc mcc_ea mobile_process nbt packet_ids
+contents deploy design fieldbook impact java_remote mcc mcc_ea mobile_process nbt packet_ids
 planner player player_wire processes remote_capture runtime schematic service snapshot_ids
 snbt_reader studio transport via via_helper via_store web world_copy world_filter writer
 """.split()
 ASSETS = """
 index.html appearance.css style.css app.js appearance.js capture.js deploy.js
-design.js impact.js studio.js island.json island.litematic
+design.js fieldbook.js fieldbook.css impact.js studio.js island.json island.litematic
 """.split()
 AGENT = "restorer/data/restorer-agent.jar"
 FILES = (

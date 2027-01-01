@@ -27,6 +27,8 @@ from .capture import Capture, clients, compare, stop_client, menu_action
 STATIC_FILES = {
     "/static/appearance.css": "appearance.css",
     "/static/appearance.js": "appearance.js",
+    "/static/fieldbook.js": "fieldbook.js",
+    "/static/fieldbook.css": "fieldbook.css",
     "/static/design.js": "design.js",
     "/static/impact.js": "impact.js",
     "/static/deploy.js": "deploy.js",

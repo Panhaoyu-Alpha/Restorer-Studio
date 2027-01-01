@@ -78,6 +78,8 @@ def check(apk, root):
                 page.click("#demo")
                 page.wait_for_selector("#export-function:enabled", state="attached")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                page.wait_for_selector("#book-open")
+                page.click('.md-nav a[href="#site"]')
                 with page.expect_download() as download:
                     page.click("#export-function")
                 assert download.value.path().stat().st_size > 1000

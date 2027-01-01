@@ -11,6 +11,7 @@
   <script src="/static/appearance.js"></script>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/appearance.css">
+  <link rel="stylesheet" href="/static/fieldbook.css">
 </head>
 <body data-resume="__HAS_WORKSPACE__">
   <header class="topbar">
@@ -58,6 +59,37 @@
     <footer><button id="prefs-reset">恢复默认</button><button id="prefs-cancel">取消</button><button id="prefs-save">保存</button></footer>
   </dialog>
 
+  <dialog id="book" aria-labelledby="book-title">
+    <header><h2 id="book-title">施工手册</h2><button id="book-close" aria-label="关闭施工手册">关闭</button></header>
+    <div class="book-body">
+      <div class="book-tabs" role="group" aria-label="手册内容">
+        <button data-page="layers">逐层</button><button data-page="chunks">区块</button>
+        <button data-page="palette">选区</button><button data-page="check">检查</button>
+        <button data-page="find">找方块</button><button data-page="change">改动</button>
+      </div>
+      <section id="book-box" hidden>
+        <label>角点 A<input id="book-a" aria-label="选区起点"></label>
+        <label>角点 B<input id="book-b" aria-label="选区终点"></label>
+        <div class="book-actions"><button id="box-measure">更新统计</button><button id="box-use">用于编辑</button></div>
+        <p id="box-metrics"></p>
+        <details><summary>选区书签与导出</summary>
+          <label>书签名<input id="box-title" maxlength="30" placeholder="如 西塔楼"></label>
+          <button id="box-pin">收藏选区</button><div id="box-pins"></div>
+          <p>按两个角点另存，空位按空气编码。普通副本含区内实体和方块实体，纯方块副本去掉这两类数据，仍保留方块状态。</p>
+          <div class="book-actions"><button id="box-save">导出选区</button><button id="box-bare">仅导出方块</button></div>
+        </details>
+      </section>
+      <label id="find-wrap" hidden>方块 ID<input list="palette-ids" id="find-id" placeholder="如 stone"><datalist id="palette-ids"></datalist><button id="find-go">查找坐标</button></label>
+      <select id="book-filter" aria-label="检查分类" hidden></select>
+      <p id="book-hint"></p>
+      <div id="book-progress" hidden><progress id="layer-progress" aria-label="已完成层数"></progress>
+        <div class="book-actions"><button id="next-layer">下一未完成层</button><button id="reset-layers">重置进度</button></div>
+      </div>
+      <strong id="book-summary" role="status"></strong>
+      <div id="book-results"></div>
+      <div class="book-actions" id="book-paging"><button id="book-prev">上一页</button><span id="book-index"></span><button id="book-next">下一页</button></div>
+    </div>
+  </dialog>
   <main>
     <section class="hero" id="source-section">
       <div class="welcome"><span class="eyebrow">JAVA EDITION</span>
@@ -240,6 +272,11 @@
         <div><span>待放置方块</span><strong id="plan-blocks"></strong></div><div><span>优化后指令</span><strong id="plan-commands"></strong></div>
         <div><span>fill / setblock</span><strong id="plan-command-types"></strong></div><div><span>世界尺寸</span><strong id="plan-size"></strong></div>
       </div>
+      <div class="book-actions">
+        <button class="button primary" id="book-open" aria-haspopup="dialog">施工手册</button>
+        <button class="button secondary" id="book-review">检查投影</button>
+        <button class="button secondary" data-scroll="materials">备料清单</button>
+      </div>
       <div class="bounds-box"><div><span>世界边界（最小角 → 最大角）</span><strong id="plan-bounds"></strong></div><button id="copy-bounds" class="button secondary small">复制边界</button></div>
       <div id="plan-warnings" class="warnings hidden"></div>
       <div class="manifest" id="manifest" hidden>
@@ -264,10 +301,19 @@
           <aside><div class="subheading"><h3>选区编辑</h3><div><button id="undo">撤销</button> <button id="redo">重做</button></div></div>
           <label>角点 A · X Y Z<input id="cornerA"></label><label>角点 B · X Y Z<input id="cornerB"></label>
           <div class="tools"><button id="entire">全选</button><button id="one">当前层</button><button id="pickA">取点 A</button><button id="pickB">取点 B</button></div>
+          <button id="box-open" class="text-button">测量、收藏或导出选区</button>
           <label>编辑操作<select id="op">
-          <option value="replace">替换方块</option><option value="orient">锁定已有方块朝向 / 轴向</option><option value="line">两点连线</option><option value="fill">填充选区</option><option value="walls">四面墙</option><option value="shell">空心外壳</option><option value="ball">球体 / 椭球</option><option value="cylinder">圆柱体</option><option value="copy">偏移复制</option><option value="stack">重复堆叠</option><option value="move">移动选区</option><option value="crop">只保留选区</option><option value="omit">忽略选区</option><option value="hollow">内部置为空气</option><option value="clear">整个选区置为空气</option></select></label>
+          <optgroup label="建筑造型">
+            <option value="frame">长方体棱架</option><option value="pillars">等距柱阵</option>
+            <option value="checker">双色棋盘铺装</option><option value="bands">水平色带</option>
+            <option value="stairs">阶梯坡道 · 沿 +X</option><option value="gable">双坡屋顶 · 屋脊沿 Z</option>
+            <option value="tube">空心圆管</option><option value="globe">椭球壳</option><option value="dome">半椭球穹顶</option>
+          </optgroup>
+          <option value="replace" selected>替换方块</option><option value="orient">锁定已有方块朝向 / 轴向</option><option value="line">两点连线</option><option value="fill">填充选区</option><option value="walls">四面墙</option><option value="shell">空心外壳</option><option value="ball">球体 / 椭球</option><option value="cylinder">圆柱体</option><option value="copy">偏移复制</option><option value="stack">重复堆叠</option><option value="move">移动选区</option><option value="crop">只保留选区</option><option value="omit">忽略选区</option><option value="hollow">内部置为空气</option><option value="clear">整个选区置为空气</option></select></label>
           <label>源方块 ID（点击模型取样）<input id="mask" value="red_concrete"></label>
           <label>目标方块及可选状态<input id="block" value="cyan_concrete"></label>
+          <label>第二种方块<input id="accent-block" value="white_concrete"></label>
+          <label>花纹宽度或柱间距<input type="number" id="spacing" min="1" max="256" value="3"></label>
           <label>批量设置已有属性<select id="direction"><option value="north">朝北</option><option value="east">朝东</option><option value="south">朝南</option><option value="west">朝西</option><option value="x">X 轴</option><option value="y">Y 轴</option><option value="z">Z 轴</option></select></label>
           <label>每次偏移 · X Y Z<input id="delta" value="0 5 0"></label>
           <label>额外副本数<input id="times" type="number" value="2" min="1" max="128"></label>
@@ -291,6 +337,15 @@
             <select id="stack-size" aria-label="估算每组数量"><option value="64">64 个 / 组</option><option value="16">16 个 / 组</option><option value="1">按单个计</option></select>
             <label><input type="checkbox" id="only-needed"> 只看缺料</label><button class="text-button" id="stock-reset">清空已备</button>
           </div>
+          <details class="supply">
+            <summary>采购与装箱</summary>
+            <label>额外损耗预留<select id="waste"><option value="0">不预留</option><option value="5">5%</option><option value="10">10%</option><option value="20">20%</option></select></label>
+            <label>排列方式<select id="stock-order"><option value="count">需求量优先</option><option value="missing">缺口优先</option><option value="id">按方块 ID</option></select></label>
+            <p id="packing"></p>
+            <div class="book-actions"><button id="shopping">导出采购单</button><button id="stock-backup">备份库存</button><button id="stock-import">导入库存</button></div>
+            <input type="file" accept=".json,application/json" id="stock-file" hidden>
+            <small>预留按每种总需求向上取整后扣库存，仅用于采购单和装箱。按上方组容量估算，异种不共用一格。库存文件只含方块 ID 和数量。</small>
+          </details>
           <div class="table-wrap" id="material-list"></div>
           <button id="stock-more" class="text-button" hidden>再显示 80 种</button>
           <small>按非空气方块估算。手动填写已备数量，组数按所选规格统一折算。切换投影后清空。</small>
@@ -479,5 +534,5 @@
   <footer>Restorer Studio · 本地工具 · JVM 进程内 Agent 指令执行 · 不读写游戏内存字节</footer>
   <div id="toast" class="toast hidden" role="status"></div>
   <script src="/static/app.js"></script>
-<script src="/static/studio.js"></script><script src="/static/capture.js"></script><script src="/static/impact.js"></script><script src="/static/deploy.js"></script><script src="/static/design.js"></script></body>
+<script src="/static/studio.js"></script><script src="/static/capture.js"></script><script src="/static/impact.js"></script><script src="/static/deploy.js"></script><script src="/static/design.js"></script><script src="/static/fieldbook.js"></script></body>
 </html>

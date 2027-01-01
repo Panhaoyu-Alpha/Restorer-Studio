@@ -83,6 +83,14 @@
       get("prefs-save").disabled=busy;
       note.textContent="实时预览，点「保存」后记住本机设置。";
     }
+    const accent=window.StudioPhone?.systemAccent?.();
+    if(/^#[0-9a-f]{6}$/i.test(accent)){
+      const systemTone=document.createElement("button");
+      systemTone.id="system-tone";
+      systemTone.textContent="使用系统壁纸色";
+      systemTone.onclick=()=>{draft.color=accent;refresh()};
+      get("tone-list").after(systemTone);
+    }
     for(const [code,name] of Object.entries(presets)){
       const btn=document.createElement("button");
       btn.dataset.color=code;
