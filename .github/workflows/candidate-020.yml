@@ -1,0 +1,188 @@
+name: Restorer Studio · Verify 0.2.0 release candidates
+'on':
+  push:
+    branches: [main]
+    paths: ['.github/workflows/candidate-020.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.repository == 'Sys-SetupWin11/Restorer-Studio' && github.event.before == '49e345b78bd84f00dca9d5f273fd786cc48d0b2f'
+    runs-on: ubuntu-24.04
+    outputs:
+      signed: ${{ steps.check.outputs.signed }}
+      version: '0.2.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          ref: 49e345b78bd84f00dca9d5f273fd786cc48d0b2f
+          persist-credentials: false
+      - name: Check source, tag and signing availability
+        id: check
+        env:
+          KEY_PRESENT: ${{ secrets.RESTORER_SIGNING_KEY_B64 != '' }}
+          PASSWORD_PRESENT: ${{ secrets.RESTORER_SIGNING_PASSWORD != '' }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 49e345b78bd84f00dca9d5f273fd786cc48d0b2f
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          test "$(python3 scripts/release_version.py --tag v0.2.0)" = 0.2.0
+          echo "Signing key configured: $KEY_PRESENT. Password configured: $PASSWORD_PRESENT."
+          echo "signed=$KEY_PRESENT" >> "$GITHUB_OUTPUT"
+  android:
+    if: needs.preflight.outputs.signed == 'true'
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    env:
+      NDK_REVISION: '27.3.13750724'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 49e345b78bd84f00dca9d5f273fd786cc48d0b2f
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11.14'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            25
+            21
+
+      - name: Read release version
+        run: |
+          version=$(python scripts/release_version.py)
+          echo "APK_NAME=Restorer-$version-Universal.apk" >> "$GITHUB_ENV"
+
+      - name: Prepare Android NDK r27d and build tools
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          for tool in curl unzip dpkg-deb readelf keytool; do command -v "$tool"; done
+          test -x "$JAVA_HOME_21_X64/bin/jlink"
+          test -x "$JAVA_HOME_25_X64/bin/jlink"
+          ndk="$ANDROID_HOME/ndk/$NDK_REVISION"
+          if [[ ! -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_REVISION"
+          fi
+          test -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          {
+            echo "JAVA21_HOME=$JAVA_HOME_21_X64"
+            echo "JAVA25_HOME=$JAVA_HOME_25_X64"
+            echo "ANDROID_NDK_HOME=$ndk"
+            echo "ANDROID_CACHE=$RUNNER_TEMP/android-cache"
+            echo "RESTORER_RUNTIME=$RUNNER_TEMP/android-runtime"
+          } >> "$GITHUB_ENV"
+          python -m pip install -r requirements.txt 'playwright==1.62.0'
+          python -m playwright install --with-deps chromium firefox
+
+      - name: Test the host and sign-in state transitions
+        run: python -m unittest -v tests.test_android_host tests.test_mobile_snapshot tests.test_auth_status tests.test_via tests.test_via_reuse tests.test_player tests.test_impact tests.test_portable tests.test_companions tests.test_release tests.test_fieldbook
+
+      - name: Check both launchers against local world fixtures
+        run: |
+          set -euo pipefail
+          javac --release 8 -encoding UTF-8 -d "$RUNNER_TEMP/reader" android/src/WorldReader.java android/src/WorldSnapshot.java android/tests/WorldReaderTest.java
+          java -Xmx64m -cp "$RUNNER_TEMP/reader" io.litematica.restorer.WorldReaderTest
+
+      - name: Build release APK with existing signing key
+        if: github.event_name == 'push'
+        env:
+          KEY_B64: ${{ secrets.RESTORER_SIGNING_KEY_B64 }}
+          RESTORER_PASSWORD: ${{ secrets.RESTORER_SIGNING_PASSWORD }}
+          EXPECTED_CERT: 'b8083e45068744c73de7d2905732a2a0a18f19423b3a69c5a4c0bf4c4b6b74f4'
+        run: |
+          set -euo pipefail
+          umask 077
+          test -s android/dependencies.json
+          test -s android/runtime.json
+          if [[ -z "$KEY_B64" || -z "$RESTORER_PASSWORD" || ! "$EXPECTED_CERT" =~ ^[a-fA-F0-9]{64}$ ]]; then
+            echo "::error::Configure the existing release key, password and expected signing certificate SHA-256 first."
+            exit 1
+          fi
+          key_dir=$(mktemp -d "$RUNNER_TEMP/restorer-key.XXXXXXXX")
+          trap 'rm -rf "$key_dir"' EXIT
+          export RESTORER_KEY="$key_dir/release.p12"
+          printf '%s' "$KEY_B64" | base64 --decode > "$RESTORER_KEY"
+          unset KEY_B64
+          export RESTORER_REQUIRE_EXISTING_KEY=1
+          python android/build.py
+          actual=$("$ANDROID_CACHE/android-15/apksigner" verify --print-certs "$ANDROID_CACHE/$APK_NAME" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          if [[ "${actual,,}" != "${EXPECTED_CERT,,}" ]]; then
+            echo "::error::APK signing certificate does not match the configured release certificate."
+            exit 1
+          fi
+
+      - name: Check the signed APK and run the packaged UI in Chromium
+        run: |
+          set -euo pipefail
+          apk="$ANDROID_CACHE/$APK_NAME"
+          python android/check.py "$ANDROID_CACHE" "$apk"
+          python android/tests/check_launch.py "$apk"
+          python android/tests/check_capture.py "$apk"
+          python android/tests/check_browser.py "$apk"
+          python android/tests/check_browser.py "$apk" --firefox
+          unzip -q "$apk" 'assets/studio/static/*' -d "$RUNNER_TEMP/apk-ui"
+          python -m tests.player_ui --static "$RUNNER_TEMP/apk-ui/assets/studio/static"
+          python -m tests.fieldbook_ui --static "$RUNNER_TEMP/apk-ui/assets/studio/static"
+          cp "$apk" "$RUNNER_TEMP/Restorer-Studio-Android.apk"
+          sha256sum "$RUNNER_TEMP/Restorer-Studio-Android.apk"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android
+          path: ${{ runner.temp }}/Restorer-Studio-Android.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  desktop:
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 49e345b78bd84f00dca9d5f273fd786cc48d0b2f
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+      - name: Install pinned Zig compiler
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz -o "$RUNNER_TEMP/zig.tar.xz"
+          echo "d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea  $RUNNER_TEMP/zig.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-linux-x86_64-0.13.0" >> "$GITHUB_PATH"
+      - name: Test Python app and build format
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest -v tests.test_release_version tests.test_release tests.test_portable tests.test_universal tests.test_fieldbook
+      - name: Build and verify Windows and Linux bundles
+        run: |
+          set -euo pipefail
+          test -s scripts/universal.json
+          python scripts/build_universal.py "$RUNNER_TEMP/desktop" --cache "$RUNNER_TEMP/dependencies" --pack
+          python scripts/verify_universal.py "$RUNNER_TEMP/desktop/windows" "$RUNNER_TEMP/desktop/linux"
+          mkdir -p "$RUNNER_TEMP/assets"
+          cp "$RUNNER_TEMP/desktop/Restorer-$VERSION-Windows-Universal.zip" "$RUNNER_TEMP/assets/Restorer-Studio-Windows.zip"
+          cp "$RUNNER_TEMP/desktop/Restorer-$VERSION-Linux-Universal.tar.gz" "$RUNNER_TEMP/assets/Restorer-Studio-Linux.tar.gz"
+          unzip -tq "$RUNNER_TEMP/assets/Restorer-Studio-Windows.zip"
+          gzip -t "$RUNNER_TEMP/assets/Restorer-Studio-Linux.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop
+          path: ${{ runner.temp }}/assets
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
